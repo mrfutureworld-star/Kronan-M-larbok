@@ -3,6 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Babblarna Måla">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#38BDF8">
+    <link id="apple-touch-icon" rel="apple-touch-icon">
+    <link id="app-manifest" rel="manifest">
     <title>Babblarnas Målarbok</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -83,6 +90,10 @@
 
             <!-- Sound & Reference Toggle -->
             <div class="flex items-center gap-1.5">
+                <button id="btn-install-app" class="bouncy-btn bg-amber-400 hover:bg-amber-300 text-amber-950 px-2.5 h-9 rounded-2xl flex items-center justify-center gap-1 text-xs font-bold shadow-sm" title="Installera som app">
+                    <span>📲</span>
+                    <span class="hidden sm:inline">App</span>
+                </button>
                 <button id="btn-sound" class="bouncy-btn bg-white/25 hover:bg-white/35 w-9 h-9 rounded-2xl flex items-center justify-center text-lg shadow-sm" title="Ljud på/av">
                     🔊
                 </button>
@@ -230,6 +241,38 @@
                     <button id="cancel-clear" class="bouncy-btn flex-1 py-2.5 rounded-2xl bg-slate-100 font-bold text-slate-700 text-sm">Nej, behåll</button>
                     <button id="confirm-clear" class="bouncy-btn flex-1 py-2.5 rounded-2xl bg-rose-500 font-bold text-white text-sm shadow">Ja, rensa!</button>
                 </div>
+            </div>
+        </div>
+
+        <!-- INSTALL APP MODAL (PWA) -->
+        <div id="install-modal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-[2rem] max-w-sm w-full p-5 text-center shadow-2xl border-4 border-sky-300">
+                <div class="text-4xl mb-1">📲🎨</div>
+                <h2 class="text-xl font-bold text-indigo-900">Installera som app</h2>
+                <p class="text-xs text-slate-600 mt-1 mb-3">Lägg till <b>Babblarnas Målarbok</b> på hemskärmen så öppnas den i helskärm precis som en vanlig app!</p>
+                
+                <!-- Direct Android / Chrome Install Button (shown when browser supports prompt) -->
+                <button id="btn-trigger-pwa-install" class="hidden bouncy-btn w-full bg-gradient-to-r from-emerald-400 to-green-500 text-white font-bold py-3 rounded-2xl shadow-md mb-3 flex items-center justify-center gap-2 text-sm">
+                    <span>⬇️</span> Installera appen nu
+                </button>
+
+                <!-- Step-by-step instructions for iPhone & Android -->
+                <div class="bg-sky-50 rounded-2xl p-3 text-left text-xs text-slate-700 space-y-2.5 border border-sky-200 mb-4">
+                    <div>
+                        <p class="font-bold text-indigo-900 mb-0.5">🍎 iPhone / iPad (Safari):</p>
+                        <p>1. Tryck på <b>Dela-knappen</b> <span class="inline-block bg-white px-1.5 py-0.5 rounded border border-slate-200 font-bold">⎋</span> längst ner.</p>
+                        <p>2. Skrolla ner och välj <b>"Lägg till på hemskärmen"</b> ➕.</p>
+                    </div>
+                    <div class="border-t border-sky-200 pt-2">
+                        <p class="font-bold text-indigo-900 mb-0.5">🤖 Android (Chrome):</p>
+                        <p>1. Tryck på <b>menyn (⋮)</b> uppe till höger.</p>
+                        <p>2. Välj <b>"Installera app"</b> eller <b>"Lägg till på startskärmen"</b>.</p>
+                    </div>
+                </div>
+
+                <button id="btn-close-install" class="bouncy-btn w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-2xl text-sm">
+                    Stäng
+                </button>
             </div>
         </div>
 
@@ -2440,6 +2483,9 @@ window.addEventListener('DOMContentLoaded', () => {
         galleryModal.classList.add('hidden');
     });
 
+    // PWA Setup & Install Modal
+    setupPWA();
+
     // Initial boot
     renderCharacterCarousel();
     renderSceneSelector();
@@ -2448,6 +2494,134 @@ window.addEventListener('DOMContentLoaded', () => {
     resizeCanvases();
     window.addEventListener('resize', resizeCanvases);
 });
+
+// ==========================================
+// 11. PWA (INSTALLERA SOM APP PÅ MOBILEN)
+// ==========================================
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const directBtn = document.getElementById('btn-trigger-pwa-install');
+    if (directBtn) directBtn.classList.remove('hidden');
+});
+
+function generateAppIconDataURL(size = 512) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+
+    // Färgglad bakgrundsgradient
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, '#38BDF8');
+    grad.addColorStop(0.5, '#818CF8');
+    grad.addColorStop(1, '#F472B6');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, size, size, size * 0.22);
+    ctx.fill();
+
+    // Vit palettcirkel i mitten
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(size * 0.5, size * 0.5, size * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Babblarnas 6 signaturfärger som färgklickar i en ring
+    const dots = ['#8B5A2B', '#FACC15', '#EF4444', '#22C55E', '#EC4899', '#1D4ED8'];
+    dots.forEach((col, i) => {
+        const ang = (Math.PI * 2 * i) / dots.length - Math.PI / 2;
+        const dx = size * 0.5 + Math.cos(ang) * (size * 0.21);
+        const dy = size * 0.5 + Math.sin(ang) * (size * 0.21);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(dx, dy, size * 0.068, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Pensel-emoji i mitten
+    ctx.font = `${Math.round(size * 0.22)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🎨', size * 0.5, size * 0.52);
+
+    return c.toDataURL('image/png');
+}
+
+function setupPWA() {
+    try {
+        const icon192 = generateAppIconDataURL(192);
+        const icon512 = generateAppIconDataURL(512);
+
+        // Sätt Apple Touch Icon för iOS hemskärm
+        const appleIcon = document.getElementById('apple-touch-icon');
+        if (appleIcon) appleIcon.href = icon512;
+
+        // Skapa dynamiskt Web App Manifest
+        const manifest = {
+            name: 'Babblarnas Målarbok',
+            short_name: 'Babblarna',
+            description: 'Digital målarbok för barn 2–9 år med Babblarna',
+            start_url: window.location.href,
+            display: 'standalone',
+            orientation: 'portrait',
+            background_color: '#e0f2fe',
+            theme_color: '#38BDF8',
+            icons: [
+                { src: icon192, sizes: '192x192', type: 'image/png' },
+                { src: icon512, sizes: '512x512', type: 'image/png' }
+            ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestLink = document.getElementById('app-manifest');
+        if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+
+        // Registrera enkel Service Worker om miljön tillåter det (för offline & Android-installation)
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+            const swCode = `
+                self.addEventListener('install', (e) => self.skipWaiting());
+                self.addEventListener('activate', (e) => e.waitUntil(clients.claim()));
+                self.addEventListener('fetch', (e) => {
+                    e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+                });
+            `;
+            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+            navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+    } catch (err) {}
+
+    // Koppla knappen "📲 App" i headern
+    const installModal = document.getElementById('install-modal');
+    const btnInstall = document.getElementById('btn-install-app');
+    const btnCloseInstall = document.getElementById('btn-close-install');
+    const btnDirectInstall = document.getElementById('btn-trigger-pwa-install');
+
+    if (btnInstall && installModal) {
+        btnInstall.addEventListener('click', () => {
+            installModal.classList.remove('hidden');
+            sfx.playPop();
+        });
+    }
+    if (btnCloseInstall && installModal) {
+        btnCloseInstall.addEventListener('click', () => {
+            installModal.classList.add('hidden');
+        });
+    }
+    if (btnDirectInstall) {
+        btnDirectInstall.addEventListener('click', async () => {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice.outcome === 'accepted') {
+                showToast('Appen installeras! 🎉');
+                installModal.classList.add('hidden');
+            }
+            deferredInstallPrompt = null;
+        });
+    }
+}
 </script>
 </body>
 </html>
