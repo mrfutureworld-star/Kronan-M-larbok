@@ -1,0 +1,2453 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Babblarnas Målarbok</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef9c3 50%, #fce7f3 100%);
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            height: 100dvh;
+            width: 100vw;
+        }
+        /* Custom scrollbars for horizontal bars */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .bouncy-btn {
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+        }
+        .bouncy-btn:active {
+            transform: scale(0.92);
+        }
+        .tool-active {
+            transform: translateY(-4px) scale(1.06);
+            box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.25), 0 0 0 3px #facc15;
+        }
+        .color-active {
+            transform: scale(1.18);
+            box-shadow: 0 6px 14px rgba(0,0,0,0.3), 0 0 0 3px #ffffff, 0 0 0 6px #3b82f6;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+        canvas {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center">
+
+    <!-- App Frame (Mobile-first responsive shell) -->
+    <div id="app-shell" class="relative w-full h-full sm:w-[460px] md:w-[540px] lg:w-[640px] sm:h-[94dvh] sm:rounded-[2.2rem] bg-white sm:shadow-2xl sm:border-[6px] sm:border-sky-300 flex flex-col overflow-hidden">
+
+        <!-- TOP HEADER: Age Switcher, Gallery, Audio Toggle -->
+        <header class="bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-400 px-3 py-2 text-white flex items-center justify-between gap-1.5 shadow-md z-20 shrink-0">
+            <!-- Gallery Button -->
+            <button id="btn-gallery" class="bouncy-btn bg-white/25 hover:bg-white/35 backdrop-blur-sm px-2.5 py-1.5 rounded-2xl flex items-center gap-1 text-xs sm:text-sm font-bold shadow-sm" title="Mina teckningar">
+                <span class="text-base sm:text-lg">🖼️</span>
+                <span class="hidden xs:inline">Galleri</span>
+            </button>
+
+            <!-- Age Switcher Pills -->
+            <div class="flex bg-black/20 p-1 rounded-2xl gap-1" role="group" aria-label="Välj ålder">
+                <button data-age="toddler" class="age-btn bouncy-btn px-2.5 py-1 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 text-amber-950 shadow">
+                    2–4 år
+                </button>
+                <button data-age="middle" class="age-btn bouncy-btn px-2.5 py-1 rounded-xl text-xs sm:text-sm font-bold text-white/90 hover:bg-white/15">
+                    5–6 år
+                </button>
+                <button data-age="older" class="age-btn bouncy-btn px-2.5 py-1 rounded-xl text-xs sm:text-sm font-bold text-white/90 hover:bg-white/15">
+                    7–9 år
+                </button>
+            </div>
+
+            <!-- Sound & Reference Toggle -->
+            <div class="flex items-center gap-1.5">
+                <button id="btn-sound" class="bouncy-btn bg-white/25 hover:bg-white/35 w-9 h-9 rounded-2xl flex items-center justify-center text-lg shadow-sm" title="Ljud på/av">
+                    🔊
+                </button>
+            </div>
+        </header>
+
+        <!-- CHARACTER CAROUSEL + MODE BAR -->
+        <div class="bg-sky-50 border-b border-sky-100 px-2 py-1.5 flex items-center justify-between gap-2 shrink-0 z-10">
+            <!-- Character Selector Scroll -->
+            <div id="character-list" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1">
+                <!-- Populated via JS -->
+            </div>
+
+            <!-- Reference / Original colors mini-card toggle -->
+            <button id="btn-reference" class="bouncy-btn shrink-0 bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 text-amber-900 px-2.5 py-1.5 rounded-2xl text-xs font-bold flex items-center gap-1 shadow-sm">
+                <span>👀</span>
+                <span id="ref-btn-label">Färgtips</span>
+            </button>
+        </div>
+
+        <!-- SUB-CATEGORY / SCENE SELECTOR BAR (5 scenes per character!) -->
+        <div class="bg-indigo-50/90 border-b border-indigo-100 px-2.5 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 z-10" id="scene-list">
+            <!-- Populated via JS -->
+        </div>
+
+        <!-- MAIN DRAWING AREA -->
+        <main class="relative flex-1 bg-slate-100 flex items-center justify-center overflow-hidden p-2 sm:p-3">
+            <!-- Canvas Wrapper with Rounded Card Feel -->
+            <div id="canvas-wrapper" class="relative w-full h-full bg-white rounded-3xl shadow-inner border-2 border-slate-200 overflow-hidden flex items-center justify-center">
+                <canvas id="paint-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+                <!-- Confetti / Starburst Overlay Canvas -->
+                <canvas id="fx-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+                <!-- Floating Reference Card (Hidden by default) -->
+                <div id="reference-card" class="hidden absolute top-3 right-3 bg-white/95 backdrop-blur-md p-2.5 rounded-2xl shadow-xl border-2 border-amber-300 z-20 w-32 sm:w-36 text-center transition-all">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-bold text-amber-800 uppercase tracking-wide">Originalfärg</span>
+                        <button id="close-ref" class="text-slate-400 hover:text-slate-700 font-bold text-sm leading-none px-1">✕</button>
+                    </div>
+                    <canvas id="ref-mini-canvas" width="120" height="120" class="w-24 h-24 mx-auto rounded-xl bg-sky-50 border border-slate-100"></canvas>
+                    <p id="ref-char-name" class="text-xs font-bold text-slate-700 mt-1">Babba</p>
+                    <button id="btn-apply-original" class="mt-1.5 w-full bouncy-btn bg-amber-400 hover:bg-amber-500 text-amber-950 text-[11px] font-bold py-1 px-2 rounded-xl shadow-sm">
+                        Fyll original
+                    </button>
+                </div>
+
+                <!-- Age Mode Helper Pill (Top Left inside canvas) -->
+                <div id="mode-badge" class="absolute top-2.5 left-2.5 bg-white/85 backdrop-blur-sm px-2.5 py-1 rounded-full text-[11px] font-bold text-indigo-700 shadow-sm border border-indigo-100 pointer-events-none flex items-center gap-1">
+                    <span>✨</span>
+                    <span id="mode-badge-text">2–4 år: Håller sig innanför linjerna!</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- BOTTOM CONTROL DOCK: Colors, Sub-options (Stickers/Backgrounds/Brush size), Tools -->
+        <footer class="bg-white border-t-2 border-slate-100 px-3 pt-2 pb-3 flex flex-col gap-2 shrink-0 z-20 shadow-[0_-4px_15px_rgba(0,0,0,0.04)]">
+
+            <!-- Dynamic Secondary Strip (Stickers / Backgrounds / Brush Size / Color Mixer) -->
+            <div id="secondary-strip" class="hidden items-center gap-2 overflow-x-auto no-scrollbar py-1 px-1 bg-slate-50 rounded-2xl border border-slate-200/80 min-h-[44px]">
+                <!-- Populated dynamically based on active tool & age -->
+            </div>
+
+            <!-- Color Palette Row -->
+            <div class="flex items-center gap-2">
+                <div id="color-palette" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 px-1 flex-1">
+                    <!-- Populated via JS -->
+                </div>
+                <!-- Custom Color Picker for 7-9 years -->
+                <label id="custom-color-wrap" class="hidden bouncy-btn shrink-0 w-9 h-9 rounded-full bg-gradient-to-tr from-pink-500 via-yellow-400 to-cyan-400 p-0.5 shadow cursor-pointer flex items-center justify-center" title="Blanda egen färg">
+                    <input type="color" id="custom-color-input" value="#ff6b6b" class="opacity-0 w-0 h-0 absolute">
+                    <span class="bg-white w-full h-full rounded-full flex items-center justify-center text-sm">🎨</span>
+                </label>
+            </div>
+
+            <!-- Main Action & Tool Buttons Row -->
+            <div class="flex items-center justify-between gap-1.5">
+                <!-- Left: Tools container -->
+                <div id="tools-container" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+                    <!-- Populated dynamically per age group -->
+                </div>
+
+                <!-- Right: Undo, Clear, Done! -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="btn-undo" class="bouncy-btn bg-slate-100 hover:bg-slate-200 text-slate-700 w-10 h-10 rounded-2xl flex items-center justify-center text-lg font-bold shadow-sm border border-slate-200" title="Ångra">
+                        ↩️
+                    </button>
+                    <button id="btn-clear" class="bouncy-btn bg-rose-100 hover:bg-rose-200 text-rose-700 w-10 h-10 rounded-2xl flex items-center justify-center text-lg font-bold shadow-sm border border-rose-200" title="Börja om">
+                        🗑️
+                    </button>
+                    <button id="btn-done" class="bouncy-btn bg-gradient-to-r from-emerald-400 to-green-500 hover:from-emerald-500 hover:to-green-600 text-white px-3.5 h-10 rounded-2xl flex items-center gap-1 font-bold text-sm shadow-md">
+                        <span>🌟</span>
+                        <span>Klar!</span>
+                    </button>
+                </div>
+            </div>
+        </footer>
+
+        <!-- CELEBRATION / SAVE MODAL -->
+        <div id="done-modal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-[2rem] max-w-sm w-full p-5 text-center shadow-2xl border-4 border-amber-300 transform transition-all">
+                <div class="text-4xl mb-1 animate-bounce">🎉🌟🎨</div>
+                <h2 class="text-2xl font-bold text-indigo-900">Vilket mästerverk!</h2>
+                <p class="text-sm text-slate-600 mb-3">Du har målat <span id="modal-char-name" class="font-bold text-indigo-600">Babba</span>!</p>
+                
+                <div class="bg-sky-50 p-2 rounded-2xl border-2 border-sky-200 mb-4">
+                    <img id="preview-saved-img" src="" alt="Din målning" class="w-48 h-48 object-contain mx-auto rounded-xl bg-white shadow-sm">
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <button id="btn-save-gallery" class="bouncy-btn w-full bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-bold py-3 rounded-2xl shadow-md flex items-center justify-center gap-2 text-base">
+                        <span>🖼️</span> Spara i mitt galleri
+                    </button>
+                    <button id="btn-download-png" class="bouncy-btn w-full bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold py-2.5 rounded-2xl shadow-sm flex items-center justify-center gap-2 text-sm">
+                        <span>💾</span> Ladda ner som bild (PNG)
+                    </button>
+                    <button id="btn-close-done" class="bouncy-btn w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-2xl text-sm mt-1">
+                        Fortsätt måla
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- GALLERY MODAL -->
+        <div id="gallery-modal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-[2rem] max-w-md w-full max-h-[85dvh] flex flex-col p-5 shadow-2xl border-4 border-sky-300">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xl font-bold text-indigo-900 flex items-center gap-2">
+                        <span>🖼️</span> Mina Sparade Målningar
+                    </h2>
+                    <button id="btn-close-gallery" class="bouncy-btn bg-slate-100 hover:bg-slate-200 w-9 h-9 rounded-full font-bold text-slate-600">✕</button>
+                </div>
+                <div id="gallery-grid" class="grid grid-cols-2 gap-3 overflow-y-auto flex-1 p-1">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- CONFIRM CLEAR TOAST / INLINE DIALOG (No native confirm/alert!) -->
+        <div id="clear-dialog" class="hidden fixed inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl p-5 max-w-xs w-full text-center shadow-2xl border-4 border-rose-200">
+                <div class="text-3xl mb-2">🧹</div>
+                <h3 class="text-lg font-bold text-slate-800 mb-1">Vill du rensa pappret?</h3>
+                <p class="text-xs text-slate-500 mb-4">Då börjar vi om med ett helt rent papper!</p>
+                <div class="flex gap-2">
+                    <button id="cancel-clear" class="bouncy-btn flex-1 py-2.5 rounded-2xl bg-slate-100 font-bold text-slate-700 text-sm">Nej, behåll</button>
+                    <button id="confirm-clear" class="bouncy-btn flex-1 py-2.5 rounded-2xl bg-rose-500 font-bold text-white text-sm shadow">Ja, rensa!</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TOAST NOTIFICATION -->
+        <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 bg-indigo-900/90 text-white px-4 py-2 rounded-full text-xs sm:text-sm font-bold shadow-lg z-50 pointer-events-none transition-opacity">
+            Sparad i galleriet! ✨
+        </div>
+
+    </div>
+
+<script>
+/**
+ * BABBLARNAS MÅLARBOK
+ * Interaktiv digital målarbok anpassad för 2-9 år.
+ * Byggd med HTML5 Canvas, Path2D vektorbanor (för exakt fyllning innanför linjer & frihand),
+ * samt Web Audio API för barnvänliga ljud.
+ */
+
+// ==========================================
+// 1. WEB AUDIO API (MJUKA BARNVÄNLIGA LJUD)
+// ==========================================
+class SoundFX {
+    constructor() {
+        this.enabled = true;
+        this.ctx = null;
+    }
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+    playPling(freq = 523.25) {
+        if (!this.enabled) return;
+        try {
+            this.init();
+            if (!this.ctx) return;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(freq * 1.4, this.ctx.currentTime + 0.14);
+
+            gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.22);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.23);
+        } catch (e) {}
+    }
+    playPop() {
+        if (!this.enabled) return;
+        try {
+            this.init();
+            if (!this.ctx) return;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(320, this.ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(640, this.ctx.currentTime + 0.09);
+
+            gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.11);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.12);
+        } catch (e) {}
+    }
+    playSyllable(charId) {
+        if (!this.enabled) return;
+        const melodies = {
+            babba: [392.00, 392.00, 493.88], // G4-G4-B4 (Ba-ba-babba!)
+            bibbi: [587.33, 587.33, 659.25], // D5-D5-E5 (Bi-bi-bibbi!)
+            bobbo: [329.63, 392.00, 329.63], // E4-G4-E4 (Bo-bo-bobbo!)
+            dadda: [440.00, 440.00, 523.25], // A4-A4-C5 (Da-da-dadda!)
+            diddi: [659.25, 698.46, 783.99], // E5-F5-G5 (Di-di-diddi!)
+            doddo: [261.63, 329.63, 392.00], // C4-E4-G4 (Do-do-doddo!)
+            group: [523.25, 659.25, 783.99]
+        };
+        const seq = melodies[charId] || melodies.babba;
+        seq.forEach((freq, i) => {
+            setTimeout(() => this.playPling(freq), i * 115);
+        });
+    }
+    playFanfare() {
+        if (!this.enabled) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((n, idx) => {
+            setTimeout(() => this.playPling(n), idx * 110);
+        });
+    }
+}
+const sfx = new SoundFX();
+
+// ==========================================
+// 2. DATA: KARAKTÄRER, FÄRGER, KLISTERMÄRKEN
+// ==========================================
+const SIGNATURE_COLORS = [
+    { name: 'Babba-Brun', hex: '#8B5A2B' },
+    { name: 'Bibbi-Gul', hex: '#FACC15' },
+    { name: 'Bobbo-Röd', hex: '#EF4444' },
+    { name: 'Dadda-Grön', hex: '#22C55E' },
+    { name: 'Diddi-Rosa', hex: '#EC4899' },
+    { name: 'Doddo-Blå', hex: '#1D4ED8' }
+];
+
+const EXTRA_COLORS = [
+    { name: 'Orange', hex: '#F97316' },
+    { name: 'Lila', hex: '#A855F7' },
+    { name: 'Turkos', hex: '#06B6D4' },
+    { name: 'Ljusrosa', hex: '#F9A8D4' },
+    { name: 'Ljusblå', hex: '#93C5FD' },
+    { name: 'Limegrön', hex: '#84CC16' },
+    { name: 'Beige', hex: '#FDE68A' },
+    { name: 'Grå', hex: '#94A3B8' },
+    { name: 'Vit', hex: '#FFFFFF' },
+    { name: 'Svart', hex: '#1E293B' }
+];
+
+const STICKERS = ['⭐', '❤️', '🌸', '👑', '🍦', '🎈', '🦋', '🌈', '🍓', '🎩', '✨', '🍀'];
+
+const BACKGROUNDS = [
+    { id: 'none', label: 'Vitt papper', icon: '📄' },
+    { id: 'meadow', label: 'Äng & Sol', icon: '🌻' },
+    { id: 'rainbow', label: 'Regnbåge', icon: '🌈' },
+    { id: 'forest', label: 'Sagaskog', icon: '🌲' },
+    { id: 'house', label: 'Babblarnas Hus', icon: '🏠' }
+];
+
+const CHARACTERS = [
+    { id: 'babba', name: 'Babba', color: '#8B5A2B', emoji: '🟤' },
+    { id: 'bibbi', name: 'Bibbi', color: '#FACC15', emoji: '🟡' },
+    { id: 'bobbo', name: 'Bobbo', color: '#EF4444', emoji: '🔴' },
+    { id: 'dadda', name: 'Dadda', color: '#22C55E', emoji: '🟢' },
+    { id: 'diddi', name: 'Diddi', color: '#EC4899', emoji: '🩷' },
+    { id: 'doddo', name: 'Doddo', color: '#1D4ED8', emoji: '🔵' },
+    { id: 'group', name: 'Alla!', color: '#8B5CF6', emoji: '🌈' }
+];
+
+// 5 unika underkategorier/scener per karaktär med massor av målningsbara detaljer!
+const CHARACTER_SCENES = {
+    babba: [
+        { id: 'portrait', label: 'Porträtt', icon: '🟤' },
+        { id: 'house', label: 'Babbas Hus & Träd', icon: '🏠' },
+        { id: 'car', label: 'Röda Bilen', icon: '🚗' },
+        { id: 'picnic', label: 'Picknick & Tårta', icon: '🎂' },
+        { id: 'train', label: 'Tåget & Moln', icon: '🚂' }
+    ],
+    bibbi: [
+        { id: 'portrait', label: 'Porträtt', icon: '🟡' },
+        { id: 'house', label: 'Hus & Äppelträd', icon: '🏡' },
+        { id: 'car', label: 'Cabriolet-bil', icon: '🚙' },
+        { id: 'boat', label: 'Segelbåt & Fisk', icon: '⛵' },
+        { id: 'balloon', label: 'Luftballong', icon: '🎈' }
+    ],
+    bobbo: [
+        { id: 'portrait', label: 'Porträtt', icon: '🔴' },
+        { id: 'car', label: 'Racerbil & Flaggor', icon: '🏎️' },
+        { id: 'house', label: 'Stuga & Granar', icon: '🌲' },
+        { id: 'rocket', label: 'Rymdraket & Stjärnor', icon: '🚀' },
+        { id: 'icecream', label: 'Glasskiosk', icon: '🍦' }
+    ],
+    dadda: [
+        { id: 'portrait', label: 'Porträtt', icon: '🟢' },
+        { id: 'house', label: 'Blomsterhus', icon: '🌻' },
+        { id: 'car', label: 'Traktor & Vagn', icon: '🚜' },
+        { id: 'playground', label: 'Rutschkana & Boll', icon: '⚽' },
+        { id: 'rainbow', label: 'Regnbåge & Fjäril', icon: '🦋' }
+    ],
+    diddi: [
+        { id: 'portrait', label: 'Porträtt', icon: '🩷' },
+        { id: 'castle', label: 'Sagoslott & Torn', icon: '🏰' },
+        { id: 'car', label: 'Blomsterbil', icon: '🚕' },
+        { id: 'garden', label: 'Trädgård & Solrosor', icon: '🌷' },
+        { id: 'party', label: 'Kalas & Ballonger', icon: '🎉' }
+    ],
+    doddo: [
+        { id: 'portrait', label: 'Porträtt', icon: '🔵' },
+        { id: 'house', label: 'Hjärthus & Träd', icon: '🏠' },
+        { id: 'boat', label: 'Ubåt & Val', icon: '🐳' },
+        { id: 'car', label: 'Buss & Skyltar', icon: '🚌' },
+        { id: 'night', label: 'Måne & Stjärnhimmel', icon: '🌙' }
+    ],
+    group: [
+        { id: 'portrait', label: 'Alla 6 Tillsammans', icon: '🌈' },
+        { id: 'house', label: 'Babblarnas By', icon: '🏘️' },
+        { id: 'car', label: 'Utflykt med Bussen', icon: '🚌' },
+        { id: 'party', label: 'Stora Kalaset', icon: '🎂' },
+        { id: 'beach', label: 'Strand & Sol', icon: '🏖️' }
+    ]
+};
+
+// ==========================================
+// 3. APP STATE & LAYER ARCHITECTURE
+// ==========================================
+const state = {
+    ageGroup: 'toddler', // 'toddler' (2-4), 'middle' (5-6), 'older' (7-9)
+    characterId: 'babba',
+    sceneId: 'house', // Starta direkt i en rolig scen med hus & träd!
+    tool: 'magic-brush', // 'fill', 'magic-brush', 'brush', 'rainbow-brush', 'eraser', 'sticker'
+    color: '#8B5A2B',
+    brushSize: 28,
+    selectedSticker: '⭐',
+    backgroundId: 'none',
+    showRef: false,
+    isDrawing: false,
+    lastX: 0,
+    lastY: 0,
+    rainbowHue: 0,
+    // Regions fill state per character: { regionId: hexColor }
+    regionFills: {},
+    // Placed stickers: [{ emoji, x, y, size }] (normalized 0..1000 coords)
+    stickers: [],
+    // Undo stack storing imageData of freehand layer + regionFills + stickers + backgroundId
+    history: []
+};
+
+// Virtual coordinate space: 1000 x 1000 for resolution-independent drawing & vector hit testing
+const V_SIZE = 1000;
+
+// Offscreen canvases for clean multi-layer compositing:
+// 1. Background layer (drawn dynamically)
+// 2. Region fill layer (drawn dynamically from state.regionFills)
+// 3. Freehand paint layer (offscreen 1000x1000 canvas so brush strokes persist cleanly across resizes)
+// 4. Line-art & facial features overlay (always crisp on top!)
+const freehandCanvas = document.createElement('canvas');
+freehandCanvas.width = V_SIZE;
+freehandCanvas.height = V_SIZE;
+const freehandCtx = freehandCanvas.getContext('2d');
+freehandCtx.lineCap = 'round';
+freehandCtx.lineJoin = 'round';
+
+// Masked temporary layer for "Stay Inside Lines" brush (2-4 years)
+const maskCanvas = document.createElement('canvas');
+maskCanvas.width = V_SIZE;
+maskCanvas.height = V_SIZE;
+const maskCtx = maskCanvas.getContext('2d');
+
+const mainCanvas = document.getElementById('paint-canvas');
+const mainCtx = mainCanvas.getContext('2d');
+const fxCanvas = document.getElementById('fx-canvas');
+const fxCtx = fxCanvas.getContext('2d');
+
+// ==========================================
+// 4. VECTOR CHARACTER DEFINITIONS (1000x1000)
+// ==========================================
+// Exakta former och uttryck baserade på användarens målarbild!
+function getCharacterGeometry(charId) {
+    const regions = [];
+    const features = [];
+
+    // Hjälpfunktion för att skapa transform-funktioner för respektive figur
+    function makeTransform(cx, cy, s) {
+        return {
+            tx: (x) => cx + (x - 500) * s,
+            ty: (y) => cy + (y - 500) * s,
+            ts: (v) => v * s
+        };
+    }
+
+    // Hjälpfunktion för stiliserad 4-fingrad hand + arm
+    function makeArm(tx, ty, pts) {
+        // pts: [shoulderX, shoulderY, elbowX, elbowY, wristX, wristY, fingerAngle]
+        const [sx, sy, ex, ey, wx, wy, ang] = pts;
+        const p = new Path2D();
+        const perpX = -Math.sin(ang) * 14;
+        const perpY = Math.cos(ang) * 14;
+
+        p.moveTo(tx(sx - perpX), ty(sy - perpY));
+        p.quadraticCurveTo(tx(ex - perpX), ty(ey - perpY), tx(wx - perpX * 0.8), ty(wy - perpY * 0.8));
+
+        // 4 små spretiga fingrar
+        const fingerOffsets = [-0.55, -0.18, 0.18, 0.55];
+        fingerOffsets.forEach((fo) => {
+            const fa = ang + fo;
+            const fx1 = wx + Math.cos(fa - 0.18) * 14;
+            const fy1 = wy + Math.sin(fa - 0.18) * 14;
+            const ftipX = wx + Math.cos(fa) * 44;
+            const ftipY = wy + Math.sin(fa) * 44;
+            const fx2 = wx + Math.cos(fa + 0.18) * 14;
+            const fy2 = wy + Math.sin(fa + 0.18) * 14;
+            p.lineTo(tx(fx1), ty(fy1));
+            p.quadraticCurveTo(tx(ftipX), ty(ftipY), tx(fx2), ty(fy2));
+        });
+
+        p.quadraticCurveTo(tx(ex + perpX), ty(ey + perpY), tx(sx + perpX), ty(sy + perpY));
+        p.closePath();
+        return p;
+    }
+
+    // Bygger en enskild karaktär centrerad runt (cx, cy) med skala s
+    function buildSingle(id, cx, cy, s, prefix = '') {
+        const { tx, ty, ts } = makeTransform(cx, cy, s);
+
+        if (id === 'doddo') {
+            // 1. DODDO (Uppe till vänster i bilden):
+            // Snedställt hjärta med inre konturlinje på övre loberna, jättestora asymmetriska ögon med tunga ögonlock,
+            // liten rund O-mun, spretiga armar ut åt sidorna, korta ben och stora fötter.
+            const armL = makeArm(tx, ty, [265, 520, 205, 535, 160, 545, Math.PI - 0.15]);
+            const armR = makeArm(tx, ty, [725, 545, 785, 570, 830, 585, 0.25]);
+
+            const legL = new Path2D();
+            legL.moveTo(tx(360), ty(675));
+            legL.quadraticCurveTo(tx(345), ty(745), tx(335), ty(795));
+            legL.lineTo(tx(375), ty(795));
+            legL.quadraticCurveTo(tx(385), ty(745), tx(398), ty(695));
+            legL.closePath();
+
+            const footL = new Path2D();
+            footL.moveTo(tx(375), ty(785));
+            footL.bezierCurveTo(tx(395), ty(825), tx(355), ty(855), tx(265), ty(840));
+            footL.bezierCurveTo(tx(195), ty(825), tx(200), ty(775), tx(280), ty(775));
+            footL.quadraticCurveTo(tx(335), ty(775), tx(375), ty(785));
+            footL.closePath();
+
+            const legR = new Path2D();
+            legR.moveTo(tx(585), ty(690));
+            legR.quadraticCurveTo(tx(595), ty(745), tx(600), ty(800));
+            legR.lineTo(tx(642), ty(800));
+            legR.quadraticCurveTo(tx(635), ty(745), tx(622), ty(670));
+            legR.closePath();
+
+            const footR = new Path2D();
+            footR.moveTo(tx(600), ty(790));
+            footR.bezierCurveTo(tx(580), ty(830), tx(620), ty(865), tx(715), ty(855));
+            footR.bezierCurveTo(tx(790), ty(845), tx(785), ty(790), tx(700), ty(785));
+            footR.quadraticCurveTo(tx(645), ty(782), tx(600), ty(790));
+            footR.closePath();
+
+            // Hjärtkropp med klyfta upptill och spets nertill
+            const body = new Path2D();
+            body.moveTo(tx(515), ty(270));
+            body.bezierCurveTo(tx(610), ty(175), tx(835), ty(225), tx(820), ty(435));
+            body.bezierCurveTo(tx(805), ty(615), tx(595), ty(745), tx(485), ty(825));
+            body.bezierCurveTo(tx(375), ty(735), tx(225), ty(575), tx(245), ty(375));
+            body.bezierCurveTo(tx(265), ty(175), tx(460), ty(155), tx(515), ty(270));
+            body.closePath();
+
+            // Liten rund "O"-mun
+            const mouthO = new Path2D();
+            mouthO.ellipse(tx(465), ty(640), ts(32), ts(44), -0.1, 0, Math.PI * 2);
+
+            regions.push(
+                { id: prefix + 'armL', defaultColor: '#1D4ED8', path: armL },
+                { id: prefix + 'armR', defaultColor: '#1D4ED8', path: armR },
+                { id: prefix + 'legL', defaultColor: '#1E40AF', path: legL },
+                { id: prefix + 'legR', defaultColor: '#1E40AF', path: legR },
+                { id: prefix + 'footL', defaultColor: '#172554', path: footL },
+                { id: prefix + 'footR', defaultColor: '#172554', path: footR },
+                { id: prefix + 'body', defaultColor: '#1D4ED8', path: body },
+                { id: prefix + 'mouthO', defaultColor: '#991B1B', path: mouthO }
+            );
+
+            features.push({ type: 'doddo-face', cx, cy, s });
+        }
+        else if (id === 'dadda') {
+            // 2. DADDA (Uppe i mitten i bilden):
+            // Ägg-/droppformad med två små hårtofsar på toppen, ett stort öga och ett mindre öga,
+            // sned mun med skuggad underläpp, utsträckta armar, snibblöja med sidoknyten och korta ben.
+            const armL = makeArm(tx, ty, [375, 420, 275, 445, 225, 535, Math.PI * 0.62]);
+            const armR = makeArm(tx, ty, [635, 435, 725, 465, 765, 550, Math.PI * 0.38]);
+
+            const legL = new Path2D();
+            legL.roundRect(tx(445), ty(745), ts(32), ts(105), ts(14));
+            const footL = new Path2D();
+            footL.ellipse(tx(482), ty(852), ts(56), ts(26), 0.05, 0, Math.PI * 2);
+
+            const legR = new Path2D();
+            legR.roundRect(tx(585), ty(740), ts(32), ts(95), ts(14));
+            const footR = new Path2D();
+            footR.ellipse(tx(620), ty(835), ts(54), ts(25), 0.05, 0, Math.PI * 2);
+
+            // Droppformad kropp med 2 spetsiga hårtofsar högst upp
+            const body = new Path2D();
+            body.moveTo(tx(535), ty(120));
+            body.quadraticCurveTo(tx(542), ty(165), tx(555), ty(180));
+            body.quadraticCurveTo(tx(578), ty(145), tx(595), ty(128));
+            body.quadraticCurveTo(tx(595), ty(185), tx(578), ty(218));
+            body.bezierCurveTo(tx(665), ty(320), tx(715), ty(505), tx(695), ty(655));
+            body.bezierCurveTo(tx(675), ty(765), tx(585), ty(795), tx(485), ty(795));
+            body.bezierCurveTo(tx(365), ty(795), tx(315), ty(700), tx(335), ty(565));
+            body.bezierCurveTo(tx(360), ty(400), tx(435), ty(225), tx(535), ty(120));
+            body.closePath();
+
+            // Daddas blöja med sidovingar
+            const diaper = new Path2D();
+            diaper.moveTo(tx(335), ty(595));
+            diaper.quadraticCurveTo(tx(515), ty(675), tx(696), ty(625));
+            diaper.bezierCurveTo(tx(702), ty(735), tx(615), ty(795), tx(495), ty(795));
+            diaper.bezierCurveTo(tx(375), ty(795), tx(315), ty(715), tx(335), ty(595));
+            diaper.closePath();
+
+            regions.push(
+                { id: prefix + 'armL', defaultColor: '#22C55E', path: armL },
+                { id: prefix + 'armR', defaultColor: '#22C55E', path: armR },
+                { id: prefix + 'legL', defaultColor: '#16A34A', path: legL },
+                { id: prefix + 'legR', defaultColor: '#16A34A', path: legR },
+                { id: prefix + 'footL', defaultColor: '#15803D', path: footL },
+                { id: prefix + 'footR', defaultColor: '#15803D', path: footR },
+                { id: prefix + 'body', defaultColor: '#22C55E', path: body },
+                { id: prefix + 'diaper', defaultColor: '#F8FAFC', path: diaper }
+            );
+
+            features.push({ type: 'dadda-face', cx, cy, s });
+        }
+        else if (id === 'bibbi') {
+            // 3. BIBBI (Uppe till höger i bilden):
+            // Lång, rak/lätt konisk gul figur med en rund knopp/hätta högst upp på huvudet,
+            // små tättsittande ögon högt upp, snett halvt leende, armar rakt ner längs sidorna, korta ben & platta fötter.
+            const armL = makeArm(tx, ty, [372, 345, 315, 415, 315, 495, Math.PI * 0.5]);
+            const armR = makeArm(tx, ty, [628, 345, 685, 415, 685, 495, Math.PI * 0.5]);
+
+            const legL = new Path2D();
+            legL.roundRect(tx(412), ty(755), ts(28), ts(90), ts(10));
+            const footL = new Path2D();
+            footL.ellipse(tx(382), ty(855), ts(72), ts(24), -0.04, 0, Math.PI * 2);
+
+            const legR = new Path2D();
+            legR.roundRect(tx(552), ty(755), ts(28), ts(90), ts(10));
+            const footR = new Path2D();
+            footR.ellipse(tx(595), ty(855), ts(75), ts(24), 0.04, 0, Math.PI * 2);
+
+            // Långsmal kropp med den karaktäristiska toppen/knoppen högst upp
+            const body = new Path2D();
+            body.moveTo(tx(468), ty(185));
+            body.bezierCurveTo(tx(472), ty(115), tx(532), ty(115), tx(538), ty(185));
+            body.bezierCurveTo(tx(605), ty(192), tx(628), ty(255), tx(635), ty(365));
+            body.lineTo(tx(655), ty(695));
+            body.bezierCurveTo(tx(658), ty(755), tx(585), ty(772), tx(500), ty(772));
+            body.bezierCurveTo(tx(415), ty(772), tx(342), ty(755), tx(345), ty(695));
+            body.lineTo(tx(365), ty(365));
+            body.bezierCurveTo(tx(372), ty(255), tx(395), ty(192), tx(468), ty(185));
+            body.closePath();
+
+            regions.push(
+                { id: prefix + 'armL', defaultColor: '#FACC15', path: armL },
+                { id: prefix + 'armR', defaultColor: '#FACC15', path: armR },
+                { id: prefix + 'legL', defaultColor: '#EAB308', path: legL },
+                { id: prefix + 'legR', defaultColor: '#EAB308', path: legR },
+                { id: prefix + 'footL', defaultColor: '#CA8A04', path: footL },
+                { id: prefix + 'footR', defaultColor: '#CA8A04', path: footR },
+                { id: prefix + 'body', defaultColor: '#FACC15', path: body }
+            );
+
+            features.push({ type: 'bibbi-face', cx, cy, s });
+        }
+        else if (id === 'bobbo') {
+            // 4. BOBBO (Nere till vänster i bilden):
+            // Rund kropp med två stora musöron med inneröron, stora runda ögon med dubbla ringar,
+            // brett leende med två framtänder (glugg!), spretiga armar och långa böjda grod-ben med stora fötter.
+            const earOuterL = new Path2D();
+            earOuterL.ellipse(tx(315), ty(220), ts(76), ts(74), -0.25, 0, Math.PI * 2);
+            const earInnerL = new Path2D();
+            earInnerL.ellipse(tx(320), ty(225), ts(44), ts(42), -0.25, 0, Math.PI * 2);
+
+            const earOuterR = new Path2D();
+            earOuterR.ellipse(tx(685), ty(220), ts(76), ts(74), 0.25, 0, Math.PI * 2);
+            const earInnerR = new Path2D();
+            earInnerR.ellipse(tx(680), ty(225), ts(44), ts(42), 0.25, 0, Math.PI * 2);
+
+            const armL = makeArm(tx, ty, [285, 485, 225, 535, 205, 610, Math.PI * 0.62]);
+            const armR = makeArm(tx, ty, [715, 485, 775, 535, 795, 610, Math.PI * 0.38]);
+
+            // Långa böjda ben + stora runda skor/fötter som i bilden
+            const legFootL = new Path2D();
+            legFootL.moveTo(tx(375), ty(655));
+            legFootL.bezierCurveTo(tx(295), ty(695), tx(315), ty(765), tx(355), ty(825));
+            legFootL.bezierCurveTo(tx(378), ty(865), tx(355), ty(905), tx(255), ty(905));
+            legFootL.bezierCurveTo(tx(165), ty(905), tx(165), ty(825), tx(255), ty(825));
+            legFootL.bezierCurveTo(tx(295), ty(825), tx(305), ty(805), tx(275), ty(765));
+            legFootL.bezierCurveTo(tx(245), ty(715), tx(275), ty(655), tx(345), ty(635));
+            legFootL.closePath();
+
+            const legFootR = new Path2D();
+            legFootR.moveTo(tx(625), ty(655));
+            legFootR.bezierCurveTo(tx(705), ty(695), tx(685), ty(765), tx(645), ty(825));
+            legFootR.bezierCurveTo(tx(622), ty(865), tx(645), ty(905), tx(745), ty(905));
+            legFootR.bezierCurveTo(tx(835), ty(905), tx(835), ty(825), tx(745), ty(825));
+            legFootR.bezierCurveTo(tx(705), ty(825), tx(695), ty(805), tx(725), ty(765));
+            legFootR.bezierCurveTo(tx(755), ty(715), tx(725), ty(655), tx(655), ty(635));
+            legFootR.closePath();
+
+            const body = new Path2D();
+            body.ellipse(tx(500), ty(465), ts(232), ts(222), 0, 0, Math.PI * 2);
+
+            regions.push(
+                { id: prefix + 'earOuterL', defaultColor: '#DC2626', path: earOuterL },
+                { id: prefix + 'earInnerL', defaultColor: '#FCA5A5', path: earInnerL },
+                { id: prefix + 'earOuterR', defaultColor: '#DC2626', path: earOuterR },
+                { id: prefix + 'earInnerR', defaultColor: '#FCA5A5', path: earInnerR },
+                { id: prefix + 'armL', defaultColor: '#EF4444', path: armL },
+                { id: prefix + 'armR', defaultColor: '#EF4444', path: armR },
+                { id: prefix + 'legFootL', defaultColor: '#DC2626', path: legFootL },
+                { id: prefix + 'legFootR', defaultColor: '#DC2626', path: legFootR },
+                { id: prefix + 'body', defaultColor: '#EF4444', path: body }
+            );
+
+            features.push({ type: 'bobbo-face', cx, cy, s });
+        }
+        else if (id === 'diddi') {
+            // 5. DIDDI (Nere i mitten i bilden):
+            // Rund-fyrkantig kropp omgiven av 7 långa krökta, spretiga strålar/piggar åt alla håll,
+            // små armar som sticker ner under piggarna, fräknar på kinderna och smala ben med runda fötter.
+            const spikeCurves = [
+                // [baseX1, baseY1, ctrlX, ctrlY, tipX, tipY, baseX2, baseY2, color]
+                [355, 425, 250, 355, 195, 365, 345, 475, '#EF4444'], // Vänster övre
+                [345, 515, 215, 525, 145, 615, 355, 575, '#F97316'], // Vänster nedre lång
+                [385, 375, 345, 265, 365, 215, 445, 355, '#FACC15'], // Topp vänster
+                [445, 350, 465, 215, 445, 145, 525, 350, '#22C55E'], // Topp högsta (mitten)
+                [535, 355, 605, 235, 655, 195, 595, 385, '#3B82F6'], // Topp höger
+                [605, 395, 705, 315, 755, 295, 645, 455, '#A855F7'], // Höger övre
+                [650, 465, 775, 465, 865, 415, 655, 545, '#F472B6']  // Höger lång utsträckt
+            ];
+
+            spikeCurves.forEach((sp, idx) => {
+                const [bx1, by1, cx1, cy1, tipX, tipY, bx2, by2, col] = sp;
+                const p = new Path2D();
+                p.moveTo(tx(bx1), ty(by1));
+                p.quadraticCurveTo(tx(cx1), ty(cy1), tx(tipX), ty(tipY));
+                p.quadraticCurveTo(tx((cx1 + bx2) / 2 + 25), ty((cy1 + by2) / 2 + 25), tx(bx2), ty(by2));
+                p.closePath();
+                regions.push({
+                    id: `${prefix}spike_${idx}`,
+                    defaultColor: col,
+                    path: p
+                });
+            });
+
+            const armL = makeArm(tx, ty, [365, 585, 315, 635, 295, 695, Math.PI * 0.65]);
+            const armR = makeArm(tx, ty, [635, 585, 685, 635, 705, 695, Math.PI * 0.35]);
+
+            const legL = new Path2D();
+            legL.roundRect(tx(415), ty(675), ts(24), ts(125), ts(10));
+            const footL = new Path2D();
+            footL.ellipse(tx(392), ty(805), ts(54), ts(22), 0, 0, Math.PI * 2);
+
+            const legR = new Path2D();
+            legR.roundRect(tx(555), ty(675), ts(24), ts(125), ts(10));
+            const footR = new Path2D();
+            footR.ellipse(tx(595), ty(805), ts(54), ts(22), 0, 0, Math.PI * 2);
+
+            // Mjukt rund-fyrkantigt huvud/kropp
+            const body = new Path2D();
+            body.roundRect(tx(340), ty(350), ts(320), ts(335), ts(135));
+
+            regions.push(
+                { id: prefix + 'armL', defaultColor: '#EC4899', path: armL },
+                { id: prefix + 'armR', defaultColor: '#EC4899', path: armR },
+                { id: prefix + 'legL', defaultColor: '#DB2777', path: legL },
+                { id: prefix + 'legR', defaultColor: '#DB2777', path: legR },
+                { id: prefix + 'footL', defaultColor: '#9D174D', path: footL },
+                { id: prefix + 'footR', defaultColor: '#9D174D', path: footR },
+                { id: prefix + 'body', defaultColor: '#EC4899', path: body }
+            );
+
+            features.push({ type: 'diddi-face', cx, cy, s });
+        }
+        else if (id === 'babba') {
+            // 6. BABBA (Nere till höger i bilden):
+            // Litet runt huvud som sitter ihop med en stor, klotrund päron-/snögubbekropp,
+            // spretiga armar ut från sidorna av den stora magen och korta ben med breda fötter.
+            const armL = makeArm(tx, ty, [295, 515, 225, 555, 175, 610, Math.PI * 0.72]);
+            const armR = makeArm(tx, ty, [705, 515, 775, 555, 825, 610, Math.PI * 0.28]);
+
+            const legL = new Path2D();
+            legL.roundRect(tx(412), ty(765), ts(30), ts(95), ts(12));
+            const footL = new Path2D();
+            footL.ellipse(tx(372), ty(865), ts(78), ts(26), -0.03, 0, Math.PI * 2);
+
+            const legR = new Path2D();
+            legR.roundRect(tx(558), ty(765), ts(30), ts(95), ts(12));
+            const footR = new Path2D();
+            footR.ellipse(tx(615), ty(865), ts(82), ts(26), 0.03, 0, Math.PI * 2);
+
+            // Sammanhängande snögubbe-/päronform: litet runt huvud + stor rund mage
+            const body = new Path2D();
+            body.moveTo(tx(500), ty(145));
+            // Höger sida av lilla huvudet -> hals -> stora runda magen
+            body.bezierCurveTo(tx(605), ty(145), tx(645), ty(265), tx(595), ty(355));
+            body.bezierCurveTo(tx(715), ty(405), tx(755), ty(545), tx(715), ty(675));
+            body.bezierCurveTo(tx(685), ty(765), tx(595), ty(795), tx(500), ty(795));
+            body.bezierCurveTo(tx(405), ty(795), tx(315), ty(765), tx(285), ty(675));
+            body.bezierCurveTo(tx(245), ty(545), tx(285), ty(405), tx(405), ty(355));
+            // Vänster sida av lilla huvudet tillbaka till toppen
+            body.bezierCurveTo(tx(355), ty(265), tx(395), ty(145), tx(500), ty(145));
+            body.closePath();
+
+            regions.push(
+                { id: prefix + 'armL', defaultColor: '#8B5A2B', path: armL },
+                { id: prefix + 'armR', defaultColor: '#8B5A2B', path: armR },
+                { id: prefix + 'legL', defaultColor: '#784922', path: legL },
+                { id: prefix + 'legR', defaultColor: '#784922', path: legR },
+                { id: prefix + 'footL', defaultColor: '#5C3616', path: footL },
+                { id: prefix + 'footR', defaultColor: '#5C3616', path: footR },
+                { id: prefix + 'body', defaultColor: '#8B5A2B', path: body }
+            );
+
+            features.push({ type: 'babba-face', cx, cy, s });
+        }
+    }
+
+    if (charId === 'group') {
+        // Exakt samma uppställning som på din målarbild (2 rader x 3 figurer)!
+        const layout = [
+            { id: 'doddo', cx: 195, cy: 275, s: 0.43 },
+            { id: 'dadda', cx: 500, cy: 275, s: 0.44 },
+            { id: 'bibbi', cx: 805, cy: 275, s: 0.44 },
+            { id: 'bobbo', cx: 195, cy: 715, s: 0.44 },
+            { id: 'diddi', cx: 500, cy: 715, s: 0.44 },
+            { id: 'babba', cx: 805, cy: 715, s: 0.44 }
+        ];
+        layout.forEach(item => buildSingle(item.id, item.cx, item.cy, item.s, item.id + '_'));
+    } else {
+        // Placera figuren lite åt sidan eller något mindre om det är en stor scen med hus/bil/osv.
+        const isScene = state.sceneId !== 'portrait';
+        if (isScene) {
+            buildSingle(charId, 300, 625, 0.68, '');
+        } else {
+            buildSingle(charId, 500, 500, 1.0, '');
+        }
+    }
+
+    // Bygg detaljrika underkategorier (hus, träd, bil, båt, raket, slott, kalas osv.)
+    addSceneProps(regions, features, charId, state.sceneId);
+
+    // För 7-9 år ("Stor / Detaljerad"), lägg till extra stjärnor/hjärta i hörnen
+    if (state.ageGroup === 'older' && charId !== 'group' && state.sceneId === 'portrait') {
+        const star1 = new Path2D();
+        drawStarPath(star1, 130, 155, 5, 48, 22);
+        const star2 = new Path2D();
+        drawStarPath(star2, 870, 165, 5, 44, 20);
+        const heart = new Path2D();
+        heart.moveTo(875, 835);
+        heart.bezierCurveTo(875, 835, 825, 795, 825, 765);
+        heart.bezierCurveTo(825, 742, 850, 734, 875, 760);
+        heart.bezierCurveTo(900, 734, 925, 742, 925, 765);
+        heart.bezierCurveTo(925, 795, 875, 835, 875, 835);
+        heart.closePath();
+
+        regions.unshift(
+            { id: 'deco_star1', defaultColor: '#FDE047', path: star1 },
+            { id: 'deco_star2', defaultColor: '#FDE047', path: star2 },
+            { id: 'deco_heart', defaultColor: '#F472B6', path: heart }
+        );
+    }
+
+    return { regions, features };
+}
+
+// ==========================================
+// 4B. SCEN-DETALJER (HUS, TRÄD, BIL, BÅT, RAKET M.M.)
+// Alla delar läggs i `regions` (längst bak) så barnet kan färglägga varenda detalj!
+// ==========================================
+function addSceneProps(regions, features, charId, sceneId) {
+    if (sceneId === 'portrait') return;
+
+    const props = []; // samlar bakgrundsregioner som sedan läggs först i `regions`
+
+    function addProp(id, defaultColor, path) {
+        props.push({ id: 'sc_' + id, defaultColor, path });
+    }
+
+    // Hjälpfunktioner för vanliga detaljer (Sol, Moln, Träd, Hus, Bil, Blommor)
+    function makeSun(cx, cy, r = 55) {
+        const sun = new Path2D();
+        sun.arc(cx, cy, r, 0, Math.PI * 2);
+        addProp('sun', '#FACC15', sun);
+        for (let i = 0; i < 8; i++) {
+            const ang = (Math.PI * 2 * i) / 8;
+            const ray = new Path2D();
+            ray.moveTo(cx + Math.cos(ang - 0.14) * (r + 10), cy + Math.sin(ang - 0.14) * (r + 10));
+            ray.lineTo(cx + Math.cos(ang) * (r + 42), cy + Math.sin(ang) * (r + 42));
+            ray.lineTo(cx + Math.cos(ang + 0.14) * (r + 10), cy + Math.sin(ang + 0.14) * (r + 10));
+            ray.closePath();
+            addProp('sunray_' + i, '#FDE047', ray);
+        }
+    }
+
+    function makeCloud(id, cx, cy, s = 1) {
+        const c = new Path2D();
+        c.arc(cx - 45 * s, cy + 10 * s, 34 * s, 0, Math.PI * 2);
+        c.arc(cx - 10 * s, cy - 12 * s, 44 * s, 0, Math.PI * 2);
+        c.arc(cx + 35 * s, cy - 5 * s, 38 * s, 0, Math.PI * 2);
+        c.arc(cx + 62 * s, cy + 14 * s, 28 * s, 0, Math.PI * 2);
+        addProp(id, '#F1F5F9', c);
+    }
+
+    function makeTree(id, tx, ty, s = 1, withApples = false) {
+        const trunk = new Path2D();
+        trunk.roundRect(tx - 22 * s, ty, 44 * s, 145 * s, 8 * s);
+        addProp(id + '_trunk', '#92400E', trunk);
+
+        const crown = new Path2D();
+        crown.arc(tx, ty - 35 * s, 72 * s, 0, Math.PI * 2);
+        crown.arc(tx - 55 * s, ty + 10 * s, 58 * s, 0, Math.PI * 2);
+        crown.arc(tx + 55 * s, ty + 10 * s, 58 * s, 0, Math.PI * 2);
+        addProp(id + '_crown', '#22C55E', crown);
+
+        if (withApples) {
+            [[-32, -30], [28, -45], [0, 12], [-48, 18], [45, 15]].forEach(([ax, ay], idx) => {
+                const apple = new Path2D();
+                apple.arc(tx + ax * s, ty + ay * s, 13 * s, 0, Math.PI * 2);
+                addProp(`${id}_apple_${idx}`, '#EF4444', apple);
+            });
+        }
+    }
+
+    function makeHouse(id, hx, hy, w, h, wallCol = '#FDE047', roofCol = '#EF4444') {
+        // Skorsten
+        const chim = new Path2D();
+        chim.rect(hx + w * 0.68, hy - h * 0.52, w * 0.14, h * 0.35);
+        addProp(id + '_chim', '#94A3B8', chim);
+
+        // Husvägg
+        const wall = new Path2D();
+        wall.roundRect(hx, hy, w, h, 14);
+        addProp(id + '_wall', wallCol, wall);
+
+        // Tak
+        const roof = new Path2D();
+        roof.moveTo(hx - 24, hy + 8);
+        roof.lineTo(hx + w / 2, hy - h * 0.58);
+        roof.lineTo(hx + w + 24, hy + 8);
+        roof.closePath();
+        addProp(id + '_roof', roofCol, roof);
+
+        // Dörr
+        const door = new Path2D();
+        door.roundRect(hx + w * 0.16, hy + h * 0.36, w * 0.25, h * 0.64, [18, 18, 0, 0]);
+        addProp(id + '_door', '#3B82F6', door);
+
+        // Fönster med spröjs
+        const win = new Path2D();
+        win.roundRect(hx + w * 0.54, hy + h * 0.25, w * 0.30, w * 0.30, 10);
+        addProp(id + '_win', '#BAE6FD', win);
+    }
+
+    function makeCar(id, cx, cy, s = 1, bodyCol = '#EF4444') {
+        // Kaross
+        const body = new Path2D();
+        body.moveTo(cx - 165 * s, cy + 45 * s);
+        body.lineTo(cx - 165 * s, cy - 5 * s);
+        body.quadraticCurveTo(cx - 155 * s, cy - 25 * s, cx - 105 * s, cy - 25 * s);
+        body.lineTo(cx - 65 * s, cy - 95 * s);
+        body.lineTo(cx + 65 * s, cy - 95 * s);
+        body.lineTo(cx + 105 * s, cy - 25 * s);
+        body.quadraticCurveTo(cx + 165 * s, cy - 25 * s, cx + 175 * s, cy + 5 * s);
+        body.lineTo(cx + 175 * s, cy + 45 * s);
+        body.closePath();
+        addProp(id + '_body', bodyCol, body);
+
+        // Fönster fram & bak
+        const win1 = new Path2D();
+        win1.moveTo(cx - 88 * s, cy - 25 * s);
+        win1.lineTo(cx - 55 * s, cy - 80 * s);
+        win1.lineTo(cx - 8 * s, cy - 80 * s);
+        win1.lineTo(cx - 8 * s, cy - 25 * s);
+        win1.closePath();
+        addProp(id + '_win1', '#BAE6FD', win1);
+
+        const win2 = new Path2D();
+        win2.moveTo(cx + 8 * s, cy - 25 * s);
+        win2.lineTo(cx + 8 * s, cy - 80 * s);
+        win2.lineTo(cx + 55 * s, cy - 80 * s);
+        win2.lineTo(cx + 88 * s, cy - 25 * s);
+        win2.closePath();
+        addProp(id + '_win2', '#BAE6FD', win2);
+
+        // Strålkastare
+        const lamp = new Path2D();
+        lamp.ellipse(cx + 165 * s, cy + 10 * s, 12 * s, 18 * s, 0, 0, Math.PI * 2);
+        addProp(id + '_lamp', '#FACC15', lamp);
+
+        // Hjul & fälgar
+        [-95, 95].forEach((wx, idx) => {
+            const tire = new Path2D();
+            tire.arc(cx + wx * s, cy + 48 * s, 44 * s, 0, Math.PI * 2);
+            addProp(`${id}_tire_${idx}`, '#334155', tire);
+
+            const rim = new Path2D();
+            rim.arc(cx + wx * s, cy + 48 * s, 20 * s, 0, Math.PI * 2);
+            addProp(`${id}_rim_${idx}`, '#E2E8F0', rim);
+        });
+    }
+
+    function makeFlower(id, fx, fy, petalCol = '#EC4899') {
+        const stem = new Path2D();
+        stem.rect(fx - 4, fy, 8, 65);
+        addProp(id + '_stem', '#16A34A', stem);
+
+        for (let i = 0; i < 5; i++) {
+            const a = (Math.PI * 2 * i) / 5;
+            const p = new Path2D();
+            p.arc(fx + Math.cos(a) * 18, fy + Math.sin(a) * 18, 13, 0, Math.PI * 2);
+            addProp(`${id}_p_${i}`, petalCol, p);
+        }
+        const center = new Path2D();
+        center.arc(fx, fy, 12, 0, Math.PI * 2);
+        addProp(id + '_mid', '#FACC15', center);
+    }
+
+    // Gräskulle nertill för de flesta utomhusscener
+    function makeGrassHill() {
+        const hill = new Path2D();
+        hill.moveTo(0, 845);
+        hill.quadraticCurveTo(500, 775, 1000, 845);
+        hill.lineTo(1000, 1000);
+        hill.lineTo(0, 1000);
+        hill.closePath();
+        addProp('ground_hill', '#86EFAC', hill);
+    }
+
+    // --- GRUPP-SCENER (ALLA 6 FIGURER) ---
+    if (charId === 'group') {
+        if (sceneId === 'house') {
+            makeSun(115, 95, 42);
+            makeCloud('c1', 490, 85, 0.85);
+            makeHouse('h1', 745, 425, 185, 145, '#FDE047', '#EF4444');
+            makeTree('t1', 105, 445, 0.72, true);
+        } else if (sceneId === 'car') {
+            makeCloud('c1', 260, 85, 0.8);
+            makeCloud('c2', 740, 90, 0.8);
+            makeCar('bus', 500, 485, 0.85, '#FACC15');
+        } else if (sceneId === 'party') {
+            // Vimplar i taket
+            for (let i = 0; i < 9; i++) {
+                const flag = new Path2D();
+                const fx = 70 + i * 105;
+                flag.moveTo(fx, 35);
+                flag.lineTo(fx + 85, 35);
+                flag.lineTo(fx + 42, 105);
+                flag.closePath();
+                const cols = ['#EF4444', '#FACC15', '#22C55E', '#3B82F6', '#EC4899'];
+                addProp('flag_' + i, cols[i % cols.length], flag);
+            }
+            // Tårta i mitten
+            const cake = new Path2D();
+            cake.roundRect(435, 455, 130, 75, 12);
+            addProp('cake', '#F472B6', cake);
+        } else if (sceneId === 'beach') {
+            makeSun(870, 95, 45);
+            const sea = new Path2D();
+            sea.rect(0, 465, 1000, 95);
+            addProp('sea', '#38BDF8', sea);
+            const sand = new Path2D();
+            sand.rect(0, 895, 1000, 105);
+            addProp('sand', '#FDE68A', sand);
+        }
+        regions.unshift(...props);
+        return;
+    }
+
+    // --- INDIVIDUELLA SCENER FÖR VARJE BABBLARE ---
+    if (sceneId === 'house' || sceneId === 'castle') {
+        makeGrassHill();
+        makeSun(135, 135, 52);
+        makeCloud('c1', 450, 125, 0.95);
+        if (sceneId === 'castle') {
+            // Sagoslott med 3 torn för Diddi!
+            const mainKeep = new Path2D();
+            mainKeep.roundRect(575, 485, 250, 350, 12);
+            addProp('castle_wall', '#F9A8D4', mainKeep);
+
+            const towerL = new Path2D();
+            towerL.rect(535, 395, 75, 440);
+            addProp('tower_l', '#F472B6', towerL);
+
+            const towerR = new Path2D();
+            towerR.rect(790, 395, 75, 440);
+            addProp('tower_r', '#F472B6', towerR);
+
+            [[530, 395, 85], [785, 395, 85], [635, 485, 130]].forEach(([rx, ry, rw], i) => {
+                const spire = new Path2D();
+                spire.moveTo(rx, ry);
+                spire.lineTo(rx + rw / 2, ry - 125);
+                spire.lineTo(rx + rw, ry);
+                spire.closePath();
+                addProp('spire_' + i, '#A855F7', spire);
+            });
+            const gate = new Path2D();
+            gate.roundRect(665, 675, 75, 160, [40, 40, 0, 0]);
+            addProp('gate', '#FACC15', gate);
+        } else {
+            const wallCols = { babba: '#FDE047', bibbi: '#93C5FD', bobbo: '#86EFAC', dadda: '#F9A8D4', doddo: '#FCA5A5' };
+            const roofCols = { babba: '#EF4444', bibbi: '#F97316', bobbo: '#3B82F6', dadda: '#A855F7', doddo: '#1D4ED8' };
+            makeHouse('main_house', 545, 520, 275, 295, wallCols[charId] || '#FDE047', roofCols[charId] || '#EF4444');
+            makeTree('tree_right', 895, 595, 1.05, charId === 'bibbi' || charId === 'babba');
+        }
+        makeFlower('fl1', 515, 800, '#EC4899');
+        makeFlower('fl2', 855, 810, '#F97316');
+    }
+    else if (sceneId === 'car') {
+        makeGrassHill();
+        makeSun(855, 130, 50);
+        makeCloud('c1', 240, 130, 0.9);
+        makeCloud('c2', 570, 110, 0.8);
+        const carCols = { babba: '#EF4444', bibbi: '#3B82F6', bobbo: '#FACC15', dadda: '#22C55E', diddi: '#EC4899', doddo: '#F97316' };
+        makeCar('main_car', 735, 765, 1.15, carCols[charId] || '#EF4444');
+        // Trafikskylt eller flagga
+        const pole = new Path2D();
+        pole.rect(520, 560, 12, 260);
+        addProp('sign_pole', '#94A3B8', pole);
+        const sign = new Path2D();
+        sign.arc(526, 535, 42, 0, Math.PI * 2);
+        addProp('sign_head', '#FACC15', sign);
+    }
+    else if (sceneId === 'boat') {
+        makeSun(845, 135, 52);
+        makeCloud('c1', 280, 130, 0.95);
+        // Vågor nertill
+        const water = new Path2D();
+        water.moveTo(0, 775);
+        for (let wx = 0; wx <= 1000; wx += 125) {
+            water.quadraticCurveTo(wx + 62, 745, wx + 125, 775);
+        }
+        water.lineTo(1000, 1000);
+        water.lineTo(0, 1000);
+        water.closePath();
+        addProp('water', '#38BDF8', water);
+
+        if (charId === 'bibbi') {
+            // Segelbåt!
+            const hull = new Path2D();
+            hull.moveTo(540, 725);
+            hull.lineTo(920, 725);
+            hull.lineTo(860, 815);
+            hull.lineTo(595, 815);
+            hull.closePath();
+            addProp('boat_hull', '#EF4444', hull);
+
+            const mast = new Path2D();
+            mast.rect(722, 415, 14, 310);
+            addProp('boat_mast', '#92400E', mast);
+
+            const sail1 = new Path2D();
+            sail1.moveTo(720, 430);
+            sail1.lineTo(555, 695);
+            sail1.lineTo(720, 695);
+            sail1.closePath();
+            addProp('sail_l', '#FACC15', sail1);
+
+            const sail2 = new Path2D();
+            sail2.moveTo(738, 455);
+            sail2.lineTo(895, 695);
+            sail2.lineTo(738, 695);
+            sail2.closePath();
+            addProp('sail_r', '#FFFFFF', sail2);
+        } else {
+            // Glad val & ubåt för Doddo!
+            const whale = new Path2D();
+            whale.ellipse(735, 725, 145, 82, -0.08, 0, Math.PI * 2);
+            addProp('whale_body', '#60A5FA', whale);
+
+            const tail = new Path2D();
+            tail.moveTo(865, 710);
+            tail.lineTo(945, 645);
+            tail.lineTo(925, 715);
+            tail.lineTo(955, 775);
+            tail.closePath();
+            addProp('whale_tail', '#3B82F6', tail);
+        }
+    }
+    else if (sceneId === 'rocket') {
+        // Stjärnor & planet i rymden för Bobbo!
+        [[140, 150], [450, 120], [880, 150], [540, 290], [130, 340]].forEach(([sx, sy], i) => {
+            const st = new Path2D();
+            drawStarPath(st, sx, sy, 5, 36, 16);
+            addProp('star_' + i, '#FACC15', st);
+        });
+        // Planet med ring
+        const planet = new Path2D();
+        planet.arc(845, 315, 58, 0, Math.PI * 2);
+        addProp('planet', '#A855F7', planet);
+
+        // Rymdraket
+        const rBody = new Path2D();
+        rBody.ellipse(715, 625, 78, 175, 0, 0, Math.PI * 2);
+        addProp('rocket_body', '#F8FAFC', rBody);
+
+        const rNose = new Path2D();
+        rNose.moveTo(652, 515);
+        rNose.quadraticCurveTo(715, 375, 778, 515);
+        rNose.closePath();
+        addProp('rocket_nose', '#EF4444', rNose);
+
+        const rWin = new Path2D();
+        rWin.arc(715, 595, 36, 0, Math.PI * 2);
+        addProp('rocket_win', '#38BDF8', rWin);
+
+        const flame = new Path2D();
+        flame.moveTo(675, 790);
+        flame.quadraticCurveTo(715, 925, 755, 790);
+        flame.closePath();
+        addProp('rocket_flame', '#F97316', flame);
+    }
+    else if (sceneId === 'picnic' || sceneId === 'party' || sceneId === 'icecream') {
+        makeGrassHill();
+        makeSun(130, 130, 48);
+        // Ballonger i luften
+        [[560, 210, '#EF4444'], [670, 165, '#FACC15'], [790, 225, '#3B82F6']].forEach(([bx, by, col], i) => {
+            const bal = new Path2D();
+            bal.ellipse(bx, by, 44, 54, 0, 0, Math.PI * 2);
+            addProp('bal_' + i, col, bal);
+        });
+
+        if (sceneId === 'icecream') {
+            // Jätteglass i strut för Bobbo!
+            const cone = new Path2D();
+            cone.moveTo(635, 615);
+            cone.lineTo(815, 615);
+            cone.lineTo(725, 855);
+            cone.closePath();
+            addProp('ice_cone', '#F59E0B', cone);
+
+            const scoop1 = new Path2D();
+            scoop1.arc(680, 580, 58, 0, Math.PI * 2);
+            addProp('scoop_1', '#F472B6', scoop1);
+
+            const scoop2 = new Path2D();
+            scoop2.arc(770, 580, 58, 0, Math.PI * 2);
+            addProp('scoop_2', '#93C5FD', scoop2);
+
+            const scoop3 = new Path2D();
+            scoop3.arc(725, 510, 56, 0, Math.PI * 2);
+            addProp('scoop_3', '#FDE047', scoop3);
+        } else {
+            // Stor födelsedagstårta med ljus!
+            const cakeBase = new Path2D();
+            cakeBase.roundRect(555, 685, 310, 135, 18);
+            addProp('cake_base', '#F9A8D4', cakeBase);
+
+            const cakeTop = new Path2D();
+            cakeTop.roundRect(595, 595, 230, 95, 16);
+            addProp('cake_top', '#FDE047', cakeTop);
+
+            [650, 710, 770].forEach((cx, i) => {
+                const candle = new Path2D();
+                candle.rect(cx - 8, 535, 16, 60);
+                addProp('candle_' + i, '#38BDF8', candle);
+                const fl = new Path2D();
+                fl.ellipse(cx, 518, 10, 16, 0, 0, Math.PI * 2);
+                addProp('cflame_' + i, '#F97316', fl);
+            });
+        }
+    }
+    else {
+        // Övriga scener: Luftballong, Trädgård, Lekplats, Regnbåge, Tåg, Natt
+        makeGrassHill();
+        if (sceneId === 'night') {
+            const moon = new Path2D();
+            moon.arc(825, 175, 68, 0, Math.PI * 2);
+            addProp('moon', '#FDE047', moon);
+            [[220, 150], [490, 130], [630, 260], [160, 310]].forEach(([sx, sy], i) => {
+                const st = new Path2D();
+                drawStarPath(st, sx, sy, 5, 34, 15);
+                addProp('nstar_' + i, '#FEF08A', st);
+            });
+            makeTree('ntree', 765, 595, 1.1, false);
+        } else {
+            makeSun(855, 130, 50);
+            makeCloud('c1', 250, 135, 0.9);
+            makeTree('gtree', 795, 575, 1.15, true);
+            makeFlower('gfl1', 555, 795, '#EC4899');
+            makeFlower('gfl2', 645, 805, '#A855F7');
+            makeFlower('gfl3', 915, 800, '#F97316');
+        }
+    }
+
+    // Lägg in alla scen-detaljer ALLRA FÖRST i regions så de ritas bakom figuren men kan färgläggas!
+    regions.unshift(...props);
+}
+
+function drawStarPath(path, cx, cy, spikes, outerRadius, innerRadius) {
+    let rot = (Math.PI / 2) * 3;
+    let x = cx;
+    let y = cy;
+    const step = Math.PI / spikes;
+
+    path.moveTo(cx, cy - outerRadius);
+    for (let i = 0; i < spikes; i++) {
+        x = cx + Math.cos(rot) * outerRadius;
+        y = cy + Math.sin(rot) * outerRadius;
+        path.lineTo(x, y);
+        rot += step;
+
+        x = cx + Math.cos(rot) * innerRadius;
+        y = cy + Math.sin(rot) * innerRadius;
+        path.lineTo(x, y);
+        rot += step;
+    }
+    path.lineTo(cx, cy - outerRadius);
+    path.closePath();
+}
+
+// ==========================================
+// 5. RENDERING PIPELINE (COMPOSITE LAYERS)
+// ==========================================
+function drawBackground(ctx, bgId) {
+    ctx.save();
+    if (bgId === 'none') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, V_SIZE, V_SIZE);
+    } else if (bgId === 'meadow') {
+        // Sky + Green Hill + Sun
+        const grad = ctx.createLinearGradient(0, 0, 0, V_SIZE);
+        grad.addColorStop(0, '#BAE6FD');
+        grad.addColorStop(0.7, '#E0F2FE');
+        grad.addColorStop(1, '#FEF9C3');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, V_SIZE, V_SIZE);
+
+        // Sun
+        ctx.fillStyle = '#FDE047';
+        ctx.beginPath();
+        ctx.arc(140, 140, 75, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hills
+        ctx.fillStyle = '#86EFAC';
+        ctx.beginPath();
+        ctx.ellipse(300, 960, 550, 220, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#4ADE80';
+        ctx.beginPath();
+        ctx.ellipse(760, 980, 520, 200, 0, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (bgId === 'rainbow') {
+        ctx.fillStyle = '#F0F9FF';
+        ctx.fillRect(0, 0, V_SIZE, V_SIZE);
+        const rbColors = ['#FCA5A5', '#FDBA74', '#FDE047', '#86EFAC', '#93C5FD', '#D8B4FE'];
+        rbColors.forEach((c, i) => {
+            ctx.strokeStyle = c;
+            ctx.lineWidth = 42;
+            ctx.beginPath();
+            ctx.arc(500, 780, 560 - i * 40, Math.PI, 0);
+            ctx.stroke();
+        });
+    } else if (bgId === 'forest') {
+        ctx.fillStyle = '#ECFDF5';
+        ctx.fillRect(0, 0, V_SIZE, V_SIZE);
+        // Simple stylized trees in background
+        const trees = [120, 880];
+        trees.forEach(tx => {
+            ctx.fillStyle = '#A16207';
+            ctx.fillRect(tx - 20, 620, 40, 240);
+            ctx.fillStyle = '#34D399';
+            ctx.beginPath();
+            ctx.arc(tx, 560, 95, 0, Math.PI * 2);
+            ctx.arc(tx - 55, 620, 75, 0, Math.PI * 2);
+            ctx.arc(tx + 55, 620, 75, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.fillStyle = '#A7F3D0';
+        ctx.fillRect(0, 840, V_SIZE, 160);
+    } else if (bgId === 'house') {
+        ctx.fillStyle = '#FEF3C7';
+        ctx.fillRect(0, 0, V_SIZE, V_SIZE);
+        // Giant colorful house outline behind character
+        ctx.fillStyle = '#FDE68A';
+        ctx.fillRect(140, 360, 720, 540);
+        ctx.fillStyle = '#FCA5A5';
+        ctx.beginPath();
+        ctx.moveTo(90, 370);
+        ctx.lineTo(500, 80);
+        ctx.lineTo(910, 370);
+        ctx.closePath();
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+function drawFaceFeature(ctx, f) {
+    const { type, cx, cy, s } = f;
+    const tx = (x) => cx + (x - 500) * s;
+    const ty = (y) => cy + (y - 500) * s;
+    const ts = (v) => v * s;
+
+    ctx.save();
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const lw = Math.max(2.5, ts(6.5));
+    ctx.lineWidth = lw;
+
+    if (type === 'doddo-face') {
+        // Inre hjärtlinjer upptill (som i bilden)
+        ctx.beginPath();
+        ctx.bezierCurveTo(tx(295), ty(355), tx(315), ty(215), tx(445), ty(225));
+        ctx.moveTo(tx(295), ty(355));
+        ctx.bezierCurveTo(tx(315), ty(220), tx(445), ty(225), tx(485), ty(315));
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(tx(545), ty(305));
+        ctx.bezierCurveTo(tx(615), ty(240), tx(765), ty(285), tx(775), ty(405));
+        ctx.stroke();
+
+        // Vänster öga (med tungt ögonlock)
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.ellipse(tx(375), ty(425), ts(72), ts(88), -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Ögonlock vänster
+        ctx.beginPath();
+        ctx.moveTo(tx(305), ty(415));
+        ctx.quadraticCurveTo(tx(375), ty(395), tx(442), ty(435));
+        ctx.stroke();
+
+        // Pupill vänster
+        ctx.beginPath();
+        ctx.arc(tx(375), ty(442), ts(24), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#1E293B';
+        ctx.beginPath();
+        ctx.arc(tx(375), ty(442), ts(7), 0, Math.PI * 2);
+        ctx.fill();
+
+        // Höger öga (större, lutande, med ögonlock)
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.ellipse(tx(575), ty(465), ts(98), ts(122), 0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Ögonlock höger
+        ctx.beginPath();
+        ctx.moveTo(tx(492), ty(425));
+        ctx.quadraticCurveTo(tx(585), ty(455), tx(658), ty(515));
+        ctx.stroke();
+
+        // Pupill höger
+        ctx.beginPath();
+        ctx.arc(tx(548), ty(488), ts(28), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#1E293B';
+        ctx.beginPath();
+        ctx.arc(tx(548), ty(488), ts(8), 0, Math.PI * 2);
+        ctx.fill();
+    }
+    else if (type === 'dadda-face') {
+        // Stort vänsteröga
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.ellipse(tx(482), ty(365), ts(62), ts(96), 0.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1E293B';
+        ctx.beginPath();
+        ctx.arc(tx(486), ty(385), ts(22), 0, Math.PI * 2);
+        ctx.fill();
+
+        // Mindre högeröga
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.ellipse(tx(588), ty(405), ts(36), ts(54), 0.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1E293B';
+        ctx.beginPath();
+        ctx.arc(tx(586), ty(415), ts(14), 0, Math.PI * 2);
+        ctx.fill();
+
+        // Daddas karaktäristiska sneda mun med tjock underläpp
+        ctx.fillStyle = '#1E293B';
+        ctx.beginPath();
+        ctx.moveTo(tx(495), ty(548));
+        ctx.quadraticCurveTo(tx(585), ty(615), tx(665), ty(542));
+        ctx.quadraticCurveTo(tx(585), ty(645), tx(495), ty(558));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Blöjsömmar och sidoknyten
+        ctx.beginPath();
+        ctx.moveTo(tx(355), ty(605));
+        ctx.lineTo(tx(315), ty(565));
+        ctx.moveTo(tx(352), ty(625));
+        ctx.lineTo(tx(308), ty(615));
+        ctx.moveTo(tx(688), ty(622));
+        ctx.lineTo(tx(735), ty(602));
+        ctx.moveTo(tx(688), ty(638));
+        ctx.lineTo(tx(738), ty(635));
+        // Söm på blöjan
+        ctx.moveTo(tx(465), ty(715));
+        ctx.quadraticCurveTo(tx(535), ty(722), tx(595), ty(712));
+        ctx.stroke();
+    }
+    else if (type === 'bibbi-face') {
+        // Små ögonbryn
+        ctx.beginPath();
+        ctx.moveTo(tx(435), ty(235));
+        ctx.quadraticCurveTo(tx(455), ty(222), tx(472), ty(232));
+        ctx.moveTo(tx(525), ty(228));
+        ctx.quadraticCurveTo(tx(545), ty(218), tx(562), ty(230));
+        ctx.stroke();
+
+        // Två små tättsittande ögon högt upp
+        [
+            { ex: 458, ey: 265, rx: 22, ry: 28 },
+            { ex: 538, ey: 262, rx: 22, ry: 28 }
+        ].forEach(eye => {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.ellipse(tx(eye.ex), ty(eye.ey), ts(eye.rx), ts(eye.ry), 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#1E293B';
+            ctx.beginPath();
+            ctx.arc(tx(eye.ex + 2), ty(eye.ey + 4), ts(8), 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // Sned liten mun åt höger
+        ctx.beginPath();
+        ctx.moveTo(tx(522), ty(352));
+        ctx.quadraticCurveTo(tx(568), ty(358), tx(592), ty(322));
+        ctx.moveTo(tx(586), ty(314));
+        ctx.lineTo(tx(598), ty(328));
+        ctx.stroke();
+    }
+    else if (type === 'bobbo-face') {
+        // Ögonbryn
+        ctx.beginPath();
+        ctx.moveTo(tx(375), ty(352));
+        ctx.quadraticCurveTo(tx(420), ty(328), tx(465), ty(345));
+        ctx.moveTo(tx(535), ty(345));
+        ctx.quadraticCurveTo(tx(580), ty(328), tx(625), ty(352));
+        ctx.stroke();
+
+        // Stora ögon med dubbla ringar som i bilden
+        [422, 578].forEach(ex => {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(tx(ex), ty(425), ts(56), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#1E293B';
+            ctx.beginPath();
+            ctx.arc(tx(ex), ty(428), ts(36), 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(tx(ex - 11), ty(416), ts(10), 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // Brett leende med två framtänder (glugg)
+        ctx.beginPath();
+        ctx.moveTo(tx(365), ty(515));
+        ctx.quadraticCurveTo(tx(500), ty(595), tx(635), ty(515));
+        ctx.stroke();
+
+        // Två framtänder under läppen
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.rect(tx(468), ty(548), ts(26), ts(24));
+        ctx.rect(tx(504), ty(548), ts(26), ts(24));
+        ctx.fill();
+        ctx.stroke();
+    }
+    else if (type === 'diddi-face') {
+        // Två stora ögon
+        [438, 562].forEach(ex => {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.ellipse(tx(ex), ty(475), ts(52), ts(62), 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#1E293B';
+            ctx.beginPath();
+            ctx.arc(tx(ex + 2), ty(482), ts(32), 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(tx(ex - 8), ty(470), ts(9), 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // Små fräknar på kinderna
+        ctx.fillStyle = '#1E293B';
+        [
+            [385, 555], [402, 568], [375, 572],
+            [615, 555], [598, 568], [625, 572]
+        ].forEach(([fx, fy]) => {
+            ctx.beginPath();
+            ctx.arc(tx(fx), ty(fy), ts(3), 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // Litet glatt leende
+        ctx.beginPath();
+        ctx.moveTo(tx(455), ty(582));
+        ctx.quadraticCurveTo(tx(500), ty(612), tx(545), ty(582));
+        ctx.stroke();
+    }
+    else if (type === 'babba-face') {
+        // Två runda ögon högt uppe i det lilla huvudet
+        [455, 545].forEach(ex => {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(tx(ex), ty(235), ts(36), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#1E293B';
+            ctx.beginPath();
+            ctx.arc(tx(ex), ty(238), ts(22), 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(tx(ex - 7), ty(230), ts(6), 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // Leende mun i lilla huvudet
+        ctx.beginPath();
+        ctx.moveTo(tx(425), ty(285));
+        ctx.quadraticCurveTo(tx(500), ty(335), tx(575), ty(285));
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+function renderScene(targetCtx = mainCtx, options = {}) {
+    const width = targetCtx.canvas.width;
+    const height = targetCtx.canvas.height;
+    const scale = width / V_SIZE;
+
+    targetCtx.save();
+    targetCtx.clearRect(0, 0, width, height);
+    targetCtx.scale(scale, scale);
+
+    // 1. Background
+    drawBackground(targetCtx, options.forceBg ?? state.backgroundId);
+
+    // 2. Filled Vector Regions
+    const geom = getCharacterGeometry(options.charId ?? state.characterId);
+    const fills = options.customFills ?? state.regionFills;
+
+    geom.regions.forEach(reg => {
+        const fillColor = fills[reg.id] || '#FFFFFF';
+        targetCtx.fillStyle = fillColor;
+        targetCtx.fill(reg.path);
+    });
+
+    // 3. Freehand Brush Layer (skipped when rendering mini reference preview)
+    if (!options.skipFreehand) {
+        targetCtx.drawImage(freehandCanvas, 0, 0);
+    }
+
+    // 4. Crisp Line-Art Outlines & Faces on top
+    geom.regions.forEach(reg => {
+        targetCtx.strokeStyle = '#1E293B';
+        targetCtx.lineWidth = (options.charId === 'group' || state.characterId === 'group') ? 7 : 12;
+        targetCtx.lineJoin = 'round';
+        targetCtx.lineCap = 'round';
+        targetCtx.stroke(reg.path);
+    });
+
+    geom.features.forEach(f => {
+        drawFaceFeature(targetCtx, f);
+    });
+
+    // 5. Stickers (if any and not reference preview)
+    if (!options.skipFreehand && state.stickers.length > 0) {
+        targetCtx.textAlign = 'center';
+        targetCtx.textBaseline = 'middle';
+        state.stickers.forEach(st => {
+            targetCtx.font = `${st.size}px sans-serif`;
+            targetCtx.fillText(st.emoji, st.x, st.y);
+        });
+    }
+
+    targetCtx.restore();
+}
+
+function renderReferenceMini() {
+    const refCanvas = document.getElementById('ref-mini-canvas');
+    const refCtx = refCanvas.getContext('2d');
+    const geom = getCharacterGeometry(state.characterId);
+    const originalFills = {};
+    geom.regions.forEach(r => originalFills[r.id] = r.defaultColor);
+
+    renderScene(refCtx, {
+        charId: state.characterId,
+        customFills: originalFills,
+        skipFreehand: true,
+        forceBg: 'none'
+    });
+}
+
+// ==========================================
+// 6. INTERACTION & DRAWING LOGIC
+// ==========================================
+function getVirtualCoords(clientX, clientY) {
+    const rect = mainCanvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * V_SIZE;
+    const y = ((clientY - rect.top) / rect.height) * V_SIZE;
+    return { x, y };
+}
+
+function saveUndoState() {
+    if (state.history.length > 25) state.history.shift();
+    state.history.push({
+        freehand: freehandCtx.getImageData(0, 0, V_SIZE, V_SIZE),
+        regionFills: { ...state.regionFills },
+        stickers: state.stickers.map(s => ({ ...s })),
+        backgroundId: state.backgroundId
+    });
+}
+
+function handleUndo() {
+    if (state.history.length === 0) {
+        showToast('Inget att ångra!');
+        return;
+    }
+    const prev = state.history.pop();
+    freehandCtx.putImageData(prev.freehand, 0, 0);
+    state.regionFills = prev.regionFills;
+    state.stickers = prev.stickers;
+    state.backgroundId = prev.backgroundId;
+    sfx.playPop();
+    renderScene();
+}
+
+// Check which region was tapped (reverse order so top-most overlapping regions hit first)
+function hitTestRegion(vx, vy) {
+    const geom = getCharacterGeometry(state.characterId);
+    for (let i = geom.regions.length - 1; i >= 0; i--) {
+        const reg = geom.regions[i];
+        if (freehandCtx.isPointInPath(reg.path, vx, vy)) {
+            return reg;
+        }
+    }
+    return null;
+}
+
+// Build combined clipping path for "Stay-inside-lines" (2-4 years magic brush)
+function applyCharacterClip(ctx) {
+    const geom = getCharacterGeometry(state.characterId);
+    const combined = new Path2D();
+    geom.regions.forEach(r => combined.addPath(r.path));
+    ctx.clip(combined);
+}
+
+function getActiveStrokeColor() {
+    if (state.tool === 'rainbow-brush') {
+        state.rainbowHue = (state.rainbowHue + 6) % 360;
+        return `hsl(${state.rainbowHue}, 92%, 55%)`;
+    }
+    return state.color;
+}
+
+function drawStrokeSegment(x1, y1, x2, y2) {
+    freehandCtx.save();
+
+    if (state.tool === 'eraser') {
+        freehandCtx.globalCompositeOperation = 'destination-out';
+        freehandCtx.strokeStyle = 'rgba(0,0,0,1)';
+        freehandCtx.lineWidth = state.brushSize * 1.3;
+    } else {
+        freehandCtx.globalCompositeOperation = 'source-over';
+        freehandCtx.strokeStyle = getActiveStrokeColor();
+        freehandCtx.lineWidth = state.brushSize;
+
+        // If 2-4 years "magic-brush", automatically clip inside the character's lines!
+        if (state.ageGroup === 'toddler' && state.tool === 'magic-brush') {
+            applyCharacterClip(freehandCtx);
+        }
+    }
+
+    freehandCtx.beginPath();
+    freehandCtx.moveTo(x1, y1);
+    freehandCtx.lineTo(x2, y2);
+    freehandCtx.stroke();
+    freehandCtx.restore();
+}
+
+function onPointerDown(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    mainCanvas.setPointerCapture(e.pointerId);
+    const { x, y } = getVirtualCoords(e.clientX, e.clientY);
+
+    saveUndoState();
+
+    if (state.tool === 'fill') {
+        const hit = hitTestRegion(x, y);
+        if (hit) {
+            state.regionFills[hit.id] = state.color;
+            sfx.playPling(520 + Math.random() * 220);
+            spawnMiniSparkles(e.clientX, e.clientY, state.color);
+            renderScene();
+        } else {
+            // Tapped outside character in fill mode: gentle pop
+            sfx.playPop();
+        }
+        return;
+    }
+
+    if (state.tool === 'sticker') {
+        state.stickers.push({
+            emoji: state.selectedSticker,
+            x,
+            y,
+            size: state.ageGroup === 'older' ? 85 : 110
+        });
+        sfx.playPling(660);
+        spawnMiniSparkles(e.clientX, e.clientY, '#FACC15');
+        renderScene();
+        return;
+    }
+
+    // Brush / Magic Brush / Rainbow / Eraser
+    state.isDrawing = true;
+    state.lastX = x;
+    state.lastY = y;
+    drawStrokeSegment(x, y, x + 0.1, y + 0.1);
+    if (state.ageGroup === 'toddler') {
+        sfx.playPop();
+    }
+    renderScene();
+}
+
+function onPointerMove(e) {
+    if (!state.isDrawing) return;
+    const { x, y } = getVirtualCoords(e.clientX, e.clientY);
+    drawStrokeSegment(state.lastX, state.lastY, x, y);
+    state.lastX = x;
+    state.lastY = y;
+    renderScene();
+}
+
+function onPointerUp(e) {
+    if (state.isDrawing) {
+        state.isDrawing = false;
+        if (state.ageGroup === 'toddler') {
+            spawnMiniSparkles(e.clientX, e.clientY, state.color);
+        }
+    }
+}
+
+// ==========================================
+// 7. CONFETTI & SPARKLE FX ENGINE
+// ==========================================
+let particles = [];
+let fxAnimId = null;
+
+function spawnMiniSparkles(clientX, clientY, color) {
+    const rect = fxCanvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const colors = [color, '#FACC15', '#38BDF8', '#F472B6', '#4ADE80'];
+    for (let i = 0; i < 12; i++) {
+        const angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.4;
+        const speed = 2 + Math.random() * 4;
+        particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.5,
+            size: 5 + Math.random() * 5,
+            color: colors[i % colors.length],
+            life: 1.0,
+            shape: i % 2 === 0 ? 'circle' : 'star'
+        });
+    }
+    startFxLoop();
+}
+
+function spawnBigCelebration() {
+    const w = fxCanvas.width;
+    const h = fxCanvas.height;
+    const colors = ['#EF4444', '#FACC15', '#22C55E', '#3B82F6', '#EC4899', '#A855F7'];
+    for (let i = 0; i < 90; i++) {
+        particles.push({
+            x: w * 0.5 + (Math.random() - 0.5) * 180,
+            y: h * 0.55,
+            vx: (Math.random() - 0.5) * 14,
+            vy: -6 - Math.random() * 11,
+            size: 7 + Math.random() * 7,
+            color: colors[i % colors.length],
+            life: 1.4,
+            shape: i % 3 === 0 ? 'star' : 'rect'
+        });
+    }
+    startFxLoop();
+}
+
+function startFxLoop() {
+    if (fxAnimId) return;
+    function step() {
+        fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+        particles.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.25; // gravity
+            p.life -= 0.025;
+
+            fxCtx.save();
+            fxCtx.globalAlpha = Math.max(0, p.life);
+            fxCtx.fillStyle = p.color;
+            fxCtx.translate(p.x, p.y);
+            if (p.shape === 'circle') {
+                fxCtx.beginPath();
+                fxCtx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+                fxCtx.fill();
+            } else {
+                fxCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+            }
+            fxCtx.restore();
+        });
+        particles = particles.filter(p => p.life > 0);
+        if (particles.length > 0) {
+            fxAnimId = requestAnimationFrame(step);
+        } else {
+            fxAnimId = null;
+        }
+    }
+    fxAnimId = requestAnimationFrame(step);
+}
+
+// ==========================================
+// 8. UI BUILDERS & AGE ADAPTATION
+// ==========================================
+function setAgeGroup(age) {
+    state.ageGroup = age;
+    sfx.playPop();
+
+    // Update top age buttons styling
+    document.querySelectorAll('.age-btn').forEach(btn => {
+        if (btn.dataset.age === age) {
+            btn.className = 'age-btn bouncy-btn px-2.5 py-1 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 text-amber-950 shadow';
+        } else {
+            btn.className = 'age-btn bouncy-btn px-2.5 py-1 rounded-xl text-xs sm:text-sm font-bold text-white/90 hover:bg-white/15';
+        }
+    });
+
+    // Configure defaults & badge text per age group
+    const badgeText = document.getElementById('mode-badge-text');
+    const customColorWrap = document.getElementById('custom-color-wrap');
+
+    if (age === 'toddler') {
+        state.tool = 'fill';
+        state.brushSize = 48;
+        state.backgroundId = 'none';
+        badgeText.textContent = '2–4 år: Tryck för att fylla eller måla innanför linjerna!';
+        customColorWrap.classList.add('hidden');
+    } else if (age === 'middle') {
+        state.tool = 'brush';
+        state.brushSize = 26;
+        badgeText.textContent = '5–6 år: Pensel, hink, klistermärken & bakgrunder';
+        customColorWrap.classList.add('hidden');
+    } else {
+        state.tool = 'brush';
+        state.brushSize = 14;
+        badgeText.textContent = '7–9 år: Frihand, regnbågspensel & detaljer';
+        customColorWrap.classList.remove('hidden');
+    }
+
+    renderColorPalette();
+    renderToolsBar();
+    renderSecondaryStrip();
+    renderScene();
+}
+
+function renderColorPalette() {
+    const palette = document.getElementById('color-palette');
+    if (!palette) return;
+    palette.innerHTML = '';
+
+    const colorsToShow = state.ageGroup === 'toddler'
+        ? SIGNATURE_COLORS
+        : [...SIGNATURE_COLORS, ...EXTRA_COLORS];
+
+    colorsToShow.forEach(c => {
+        const isActive = state.color.toLowerCase() === c.hex.toLowerCase() && state.tool !== 'eraser' && state.tool !== 'rainbow-brush';
+        const btn = document.createElement('button');
+        const sizeClass = state.ageGroup === 'toddler' ? 'w-11 h-11 sm:w-12 sm:h-12' : 'w-9 h-9 sm:w-10 sm:h-10';
+        btn.className = `bouncy-btn shrink-0 ${sizeClass} rounded-full border-2 border-slate-300 shadow-sm transition-all ${
+            isActive ? 'color-active' : 'hover:scale-105'
+        }`;
+        btn.style.backgroundColor = c.hex;
+        btn.title = c.name;
+        btn.setAttribute('aria-label', c.name);
+        btn.onclick = () => {
+            state.color = c.hex;
+            if (state.tool === 'eraser' || state.tool === 'rainbow-brush' || state.tool === 'sticker' || state.tool === 'bg') {
+                state.tool = state.ageGroup === 'toddler' ? 'fill' : 'brush';
+                renderToolsBar();
+                renderSecondaryStrip();
+            }
+            sfx.playPling(440 + Math.random() * 160);
+            renderColorPalette();
+        };
+        palette.appendChild(btn);
+    });
+}
+
+function renderCharacterCarousel() {
+    const list = document.getElementById('character-list');
+    list.innerHTML = '';
+    CHARACTERS.forEach(ch => {
+        const active = state.characterId === ch.id;
+        const btn = document.createElement('button');
+        btn.className = `bouncy-btn shrink-0 px-2.5 py-1.5 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm font-bold border-2 transition-all ${
+            active
+                ? 'bg-white border-indigo-500 text-indigo-950 shadow-md scale-105'
+                : 'bg-white/75 border-transparent text-slate-700 hover:bg-white'
+        }`;
+        btn.innerHTML = `<span class="text-base">${ch.emoji}</span><span>${ch.name}</span>`;
+        btn.onclick = () => {
+            if (state.characterId === ch.id) return;
+            state.characterId = ch.id;
+            // Sätt första underkategorin (eller behåll samma typ om den finns, annars 'house' om tillgänglig)
+            const scenes = CHARACTER_SCENES[ch.id] || [];
+            state.sceneId = scenes[1] ? scenes[1].id : 'portrait';
+            state.regionFills = {};
+            state.stickers = [];
+            state.history = [];
+            freehandCtx.clearRect(0, 0, V_SIZE, V_SIZE);
+            // Automatically pick character's signature color!
+            state.color = ch.color;
+            sfx.playSyllable(ch.id);
+            renderCharacterCarousel();
+            renderSceneSelector();
+            renderColorPalette();
+            renderReferenceMini();
+            document.getElementById('ref-char-name').textContent = ch.name;
+            renderScene();
+        };
+        list.appendChild(btn);
+    });
+}
+
+function renderSceneSelector() {
+    const container = document.getElementById('scene-list');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const scenes = CHARACTER_SCENES[state.characterId] || [];
+    scenes.forEach(sc => {
+        const active = state.sceneId === sc.id;
+        const btn = document.createElement('button');
+        btn.className = `bouncy-btn shrink-0 px-2.5 py-1 rounded-xl flex items-center gap-1 text-[11px] sm:text-xs font-bold border transition-all ${
+            active
+                ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm'
+                : 'bg-white text-indigo-900 border-indigo-200/80 hover:bg-indigo-100/70'
+        }`;
+        btn.innerHTML = `<span>${sc.icon}</span><span>${sc.label}</span>`;
+        btn.onclick = () => {
+            if (state.sceneId === sc.id) return;
+            state.sceneId = sc.id;
+            state.regionFills = {};
+            state.stickers = [];
+            state.history = [];
+            freehandCtx.clearRect(0, 0, V_SIZE, V_SIZE);
+            sfx.playPop();
+            renderSceneSelector();
+            renderReferenceMini();
+            renderScene();
+        };
+        container.appendChild(btn);
+    });
+}
+
+function renderToolsBar() {
+    const container = document.getElementById('tools-container');
+    container.innerHTML = '';
+
+    let tools = [];
+    if (state.ageGroup === 'toddler') {
+        tools = [
+            { id: 'fill', icon: '🪣', label: 'Fyll' },
+            { id: 'magic-brush', icon: '🪄', label: 'Magisk pensel' }
+        ];
+    } else if (state.ageGroup === 'middle') {
+        tools = [
+            { id: 'brush', icon: '🖌️', label: 'Pensel' },
+            { id: 'fill', icon: '🪣', label: 'Hink' },
+            { id: 'sticker', icon: '⭐', label: 'Märken' },
+            { id: 'bg', icon: '🏞️', label: 'Bakgrund' }
+        ];
+    } else {
+        tools = [
+            { id: 'brush', icon: '🖌️', label: 'Pensel' },
+            { id: 'rainbow-brush', icon: '🌈', label: 'Regnbåge' },
+            { id: 'fill', icon: '🪣', label: 'Hink' },
+            { id: 'eraser', icon: '🧽', label: 'Sudda' },
+            { id: 'sticker', icon: '⭐', label: 'Märken' },
+            { id: 'bg', icon: '🏞️', label: 'Bakgrund' }
+        ];
+    }
+
+    tools.forEach(t => {
+        const isActive = state.tool === t.id;
+        const btn = document.createElement('button');
+        btn.className = `bouncy-btn shrink-0 px-3 h-10 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm font-bold border transition-all ${
+            isActive
+                ? 'bg-indigo-600 text-white border-indigo-700 tool-active'
+                : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+        }`;
+        btn.innerHTML = `<span class="text-base">${t.icon}</span><span class="hidden sm:inline">${t.label}</span>`;
+        btn.onclick = () => {
+            state.tool = t.id;
+            sfx.playPop();
+            renderToolsBar();
+            renderColorPalette();
+            renderSecondaryStrip();
+        };
+        container.appendChild(btn);
+    });
+}
+
+function renderSecondaryStrip() {
+    const strip = document.getElementById('secondary-strip');
+    strip.innerHTML = '';
+
+    if (state.tool === 'sticker') {
+        strip.classList.remove('hidden');
+        strip.classList.add('flex');
+        STICKERS.forEach(st => {
+            const btn = document.createElement('button');
+            btn.className = `bouncy-btn shrink-0 w-9 h-9 rounded-xl text-xl flex items-center justify-center ${
+                state.selectedSticker === st ? 'bg-amber-200 ring-2 ring-amber-500 scale-110' : 'bg-white hover:bg-slate-100'
+            }`;
+            btn.textContent = st;
+            btn.onclick = () => {
+                state.selectedSticker = st;
+                sfx.playPop();
+                renderSecondaryStrip();
+            };
+            strip.appendChild(btn);
+        });
+    } else if (state.tool === 'bg') {
+        strip.classList.remove('hidden');
+        strip.classList.add('flex');
+        BACKGROUNDS.forEach(bg => {
+            const btn = document.createElement('button');
+            btn.className = `bouncy-btn shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1 ${
+                state.backgroundId === bg.id ? 'bg-sky-500 text-white shadow' : 'bg-white text-slate-700 border border-slate-200'
+            }`;
+            btn.innerHTML = `<span>${bg.icon}</span><span>${bg.label}</span>`;
+            btn.onclick = () => {
+                saveUndoState();
+                state.backgroundId = bg.id;
+                sfx.playPop();
+                renderSecondaryStrip();
+                renderScene();
+            };
+            strip.appendChild(btn);
+        });
+    } else if ((state.tool === 'brush' || state.tool === 'rainbow-brush' || state.tool === 'eraser') && state.ageGroup !== 'toddler') {
+        strip.classList.remove('hidden');
+        strip.classList.add('flex');
+        const label = document.createElement('span');
+        label.className = 'text-xs font-bold text-slate-500 pl-2 shrink-0';
+        label.textContent = 'Storlek:';
+        strip.appendChild(label);
+
+        const sizes = [
+            { val: 10, dot: 8, name: 'Liten' },
+            { val: 24, dot: 14, name: 'Mellan' },
+            { val: 44, dot: 22, name: 'Stor' }
+        ];
+        sizes.forEach(sz => {
+            const btn = document.createElement('button');
+            const active = state.brushSize === sz.val;
+            btn.className = `bouncy-btn px-3 py-1 rounded-xl flex items-center gap-1.5 text-xs font-bold ${
+                active ? 'bg-indigo-100 text-indigo-800 ring-2 ring-indigo-400' : 'bg-white text-slate-600'
+            }`;
+            btn.innerHTML = `<span class="inline-block rounded-full bg-slate-800" style="width:${sz.dot}px;height:${sz.dot}px"></span><span>${sz.name}</span>`;
+            btn.onclick = () => {
+                state.brushSize = sz.val;
+                sfx.playPop();
+                renderSecondaryStrip();
+            };
+            strip.appendChild(btn);
+        });
+    } else {
+        strip.classList.add('hidden');
+        strip.classList.remove('flex');
+    }
+}
+
+// ==========================================
+// 9. GALLERY & EXPORT (LOCALSTORAGE + PNG)
+// ==========================================
+function getCompositeDataURL() {
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = 800;
+    exportCanvas.height = 800;
+    const eCtx = exportCanvas.getContext('2d');
+    renderScene(eCtx);
+    return exportCanvas.toDataURL('image/png');
+}
+
+function saveToGallery() {
+    try {
+        const dataUrl = getCompositeDataURL();
+        const saved = JSON.parse(localStorage.getItem('babblarna_gallery_v1') || '[]');
+        const charObj = CHARACTERS.find(c => c.id === state.characterId);
+        saved.unshift({
+            id: Date.now(),
+            name: charObj ? charObj.name : 'Teckning',
+            date: new Date().toLocaleDateString('sv-SE'),
+            img: dataUrl
+        });
+        // Keep up to 12 drawings to avoid localStorage quota issues
+        localStorage.setItem('babblarna_gallery_v1', JSON.stringify(saved.slice(0, 12)));
+        showToast('Sparad i galleriet! 🖼️');
+        sfx.playPling(880);
+    } catch (e) {
+        showToast('Kunde inte spara i galleriet');
+    }
+}
+
+function renderGalleryModal() {
+    const grid = document.getElementById('gallery-grid');
+    const saved = JSON.parse(localStorage.getItem('babblarna_gallery_v1') || '[]');
+    grid.innerHTML = '';
+
+    if (saved.length === 0) {
+        grid.innerHTML = `
+            <div class="col-span-2 text-center py-10 text-slate-400">
+                <div class="text-4xl mb-2">🎨</div>
+                <p class="text-sm font-bold">Inga sparade teckningar än!</p>
+                <p class="text-xs mt-1">Tryck på "Klar!" när du målat färdigt för att spara här.</p>
+            </div>
+        `;
+        return;
+    }
+
+    saved.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'bg-sky-50 rounded-2xl p-2 border border-sky-200 flex flex-col items-center shadow-sm';
+        card.innerHTML = `
+            <img src="${item.img}" alt="${item.name}" class="w-full aspect-square object-contain bg-white rounded-xl mb-1.5 border border-slate-100">
+            <div class="w-full flex items-center justify-between px-1">
+                <div>
+                    <div class="text-xs font-bold text-slate-800">${item.name}</div>
+                    <div class="text-[10px] text-slate-400">${item.date}</div>
+                </div>
+                <button data-del="${item.id}" class="text-xs bg-rose-100 hover:bg-rose-200 text-rose-700 px-2 py-1 rounded-lg font-bold">🗑️</button>
+            </div>
+        `;
+        card.querySelector('[data-del]').onclick = () => {
+            const updated = saved.filter(s => s.id !== item.id);
+            localStorage.setItem('babblarna_gallery_v1', JSON.stringify(updated));
+            renderGalleryModal();
+            sfx.playPop();
+        };
+        grid.appendChild(card);
+    });
+}
+
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.add('hidden'), 2200);
+}
+
+// ==========================================
+// 10. RESIZE & EVENT BINDINGS
+// ==========================================
+function resizeCanvases() {
+    const wrapper = document.getElementById('canvas-wrapper');
+    const rect = wrapper.getBoundingClientRect();
+    const size = Math.min(rect.width, rect.height);
+    const dpr = window.devicePixelRatio || 1;
+
+    mainCanvas.style.width = `${size}px`;
+    mainCanvas.style.height = `${size}px`;
+    mainCanvas.width = Math.round(size * dpr);
+    mainCanvas.height = Math.round(size * dpr);
+
+    fxCanvas.width = rect.width;
+    fxCanvas.height = rect.height;
+
+    renderScene();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    // Pointer events for drawing
+    mainCanvas.addEventListener('pointerdown', onPointerDown);
+    mainCanvas.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+
+    // Age buttons
+    document.querySelectorAll('.age-btn').forEach(btn => {
+        btn.addEventListener('click', () => setAgeGroup(btn.dataset.age));
+    });
+
+    // Sound toggle
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+        sfx.enabled = !sfx.enabled;
+        e.currentTarget.textContent = sfx.enabled ? '🔊' : '🔇';
+        if (sfx.enabled) sfx.playPop();
+    });
+
+    // Reference Card toggle
+    const refCard = document.getElementById('reference-card');
+    document.getElementById('btn-reference').addEventListener('click', () => {
+        state.showRef = !state.showRef;
+        refCard.classList.toggle('hidden', !state.showRef);
+        if (state.showRef) renderReferenceMini();
+        sfx.playPop();
+    });
+    document.getElementById('close-ref').addEventListener('click', () => {
+        state.showRef = false;
+        refCard.classList.add('hidden');
+    });
+
+    // Apply Original Colors button
+    document.getElementById('btn-apply-original').addEventListener('click', () => {
+        saveUndoState();
+        const geom = getCharacterGeometry(state.characterId);
+        geom.regions.forEach(r => {
+            state.regionFills[r.id] = r.defaultColor;
+        });
+        sfx.playFanfare();
+        spawnBigCelebration();
+        renderScene();
+    });
+
+    // Custom color picker
+    document.getElementById('custom-color-input').addEventListener('input', (e) => {
+        state.color = e.target.value;
+        if (state.tool === 'eraser') state.tool = 'brush';
+        renderColorPalette();
+        renderToolsBar();
+    });
+
+    // Undo
+    document.getElementById('btn-undo').addEventListener('click', handleUndo);
+
+    // Clear with friendly inline confirmation
+    const clearDialog = document.getElementById('clear-dialog');
+    document.getElementById('btn-clear').addEventListener('click', () => {
+        clearDialog.classList.remove('hidden');
+        sfx.playPop();
+    });
+    document.getElementById('cancel-clear').addEventListener('click', () => {
+        clearDialog.classList.add('hidden');
+    });
+    document.getElementById('confirm-clear').addEventListener('click', () => {
+        saveUndoState();
+        state.regionFills = {};
+        state.stickers = [];
+        freehandCtx.clearRect(0, 0, V_SIZE, V_SIZE);
+        clearDialog.classList.add('hidden');
+        sfx.playPop();
+        renderScene();
+    });
+
+    // Done! Celebration Modal
+    const doneModal = document.getElementById('done-modal');
+    document.getElementById('btn-done').addEventListener('click', () => {
+        const charObj = CHARACTERS.find(c => c.id === state.characterId);
+        document.getElementById('modal-char-name').textContent = charObj ? charObj.name : 'Babblarna';
+        document.getElementById('preview-saved-img').src = getCompositeDataURL();
+        doneModal.classList.remove('hidden');
+        sfx.playFanfare();
+        spawnBigCelebration();
+    });
+    document.getElementById('btn-close-done').addEventListener('click', () => {
+        doneModal.classList.add('hidden');
+    });
+    document.getElementById('btn-save-gallery').addEventListener('click', () => {
+        saveToGallery();
+        doneModal.classList.add('hidden');
+    });
+    document.getElementById('btn-download-png').addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.download = `babblarna-${state.characterId}.png`;
+        link.href = getCompositeDataURL();
+        link.click();
+        showToast('Bilden laddas ner! 💾');
+    });
+
+    // Gallery Modal
+    const galleryModal = document.getElementById('gallery-modal');
+    document.getElementById('btn-gallery').addEventListener('click', () => {
+        renderGalleryModal();
+        galleryModal.classList.remove('hidden');
+        sfx.playPop();
+    });
+    document.getElementById('btn-close-gallery').addEventListener('click', () => {
+        galleryModal.classList.add('hidden');
+    });
+
+    // Initial boot
+    renderCharacterCarousel();
+    renderSceneSelector();
+    setAgeGroup('toddler');
+    renderReferenceMini();
+    resizeCanvases();
+    window.addEventListener('resize', resizeCanvases);
+});
+</script>
+</body>
+</html>
